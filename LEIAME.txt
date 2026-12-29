@@ -1,0 +1,241 @@
+PROJETA LOUVOR — versão Windows (fora do Muse)
+Versão 0.4.0-alpha (27/12/2026) — a versão também aparece no
+botão "ℹ Sobre", no topo da tela do operador.
+================================================
+
+O QUE É
+Um programa só: ProjetaLouvor.exe. Não precisa instalar nada —
+é baixar e abrir. Ele roda no notebook da igreja, sem internet,
+e outro operador pode passar a música pelo próprio celular.
+
+COMO USAR
+1. Baixe o ProjetaLouvor.exe e coloque numa pasta do notebook
+   (ex.: Documentos\Projeta Louvor). Evite deixar na pasta de
+   downloads bagunçada, porque os dados ficam salvos do lado dele.
+2. Dê dois cliques no ProjetaLouvor.exe.
+   - Se o Windows mostrar o aviso azul "O Windows protegeu o seu
+     computador", clique em "Mais informações" e depois em
+     "Executar assim mesmo". Isso aparece porque o programa é novo
+     e não tem assinatura digital — é o nosso programa mesmo.
+   - Se o Firewall do Windows perguntar, clique em
+     "Permitir acesso" (marque rede privada, se aparecer a opção).
+     É isso que deixa o celular conectar.
+3. O navegador abre sozinho na tela do operador. Não abre
+   nenhuma janela preta de terminal — o programa roda escondido.
+   Pra encerrar, use o botão "Encerrar" no topo do operador
+   (no computador onde o programa está rodando).
+4. Clique em "Abrir telão": abre outra aba/janela. Arraste essa
+   janela para o projetor (segunda tela), clique nela uma vez
+   para ficar em tela cheia. Para sair da tela cheia: tecla Esc.
+   - Windows + P → "Estender" para o projetor ser segunda tela.
+   - Dois projetores com a mesma imagem: divisor HDMI ou
+     Windows + P → "Duplicar".
+5. Controle pelo celular: na tela do operador, à direita,
+   tem um QR code. Aponte a câmera do celular, com o celular
+   no MESMO Wi-Fi do notebook, e ele cai direto no controle.
+   O celular não tem mais modo Completo: a preparação continua
+   no notebook e o celular ficou só com o que se usa ao vivo,
+   em abas fáceis de tocar:
+   - "🎚 Operador": slide no ar, próximo slide, Anterior/
+     Próximo, fileirinha de ícones (preta, logo, congelar,
+     pânico, avisos) e ordem do culto. Dois toques numa
+     música abrem a página dela com todos os slides em
+     miniatura, pra tocar direto na parte que o ministro
+     voltar ou pular. "Voltar" mantém a música no telão;
+     "Encerrar música" abre o logo da igreja.
+   - "♪ Música nova": busca online em caixinha roxa separada
+     ou cadastro manual, pra salvar, pôr na ordem ou projetar
+     uma música que não estava na lista.
+   - "📖 Bíblia": referência, busca por trecho e projeção do
+     versículo sem desmontar a ordem do culto.
+   - "📣 Avisos": projetar um aviso, escolher quais entram no
+     carrossel, ajustar os segundos, lançar o carrossel, criar
+     aviso de texto e subir imagem da galeria (por exemplo,
+     uma imagem que chegou no WhatsApp) pra jogar no telão.
+   - "✉ Recado": mandar ou limpar o recado pro púlpito.
+   Se tiver PIN e o celular perder a senha/conexão, aparece
+   "🔒 Senha do controle" na própria tela: digite o PIN e
+   toque em "Conectar" pra reconectar.
+
+NO DIA A DIA
+- Biblioteca (esquerda) tem abinhas em cima: "Músicas",
+  "Avisos" e "📖 Bíblia", separados. Tem busca pelo nome no
+  topo da biblioteca (acha mesmo sem acento: "musica" encontra
+  "Música"). Na aba Músicas, "+ Música", cola a letra. Linha em branco
+  separa um slide do outro; [Refrão] e [Verso] somem do telão;
+  bloco longo quebra sozinho pelo limite de linhas (2 a 6).
+  Os slides aparecem na hora e dá para ajustar um a um.
+- Na aba Avisos, "+ Aviso": texto e, se quiser, uma imagem.
+- A biblioteca mostra só os nomes. Na frente de cada nome tem
+  íconezinhos: + manda para a ordem do culto, o lápis edita e
+  o X exclui. Clique no nome seleciona; DOIS cliques projeta.
+- Slides (meio): clique seleciona, DOIS cliques projeta no telão.
+  Item da ordem do culto: dois cliques também projeta.
+- Fileira de botões: Anterior, Próximo, Tela preta, Logo,
+  Avisos (carrossel antes do culto) e Congelar (o telão fica
+  parado enquanto você prepara o próximo). Anterior/Próximo
+  andam slide a slide na ordem do culto e não perdem a posição:
+  voltar e avançar de novo cai no mesmo slide, mesmo depois de
+  tela preta ou logo. No fim da ordem, Próximo mostra o logo e
+  Anterior volta pro último slide (não reinicia).
+- Prévias "No ar" e "A seguir" ficam no meio, acima dos botões.
+- Teclado: espaço/seta direita = próximo e seta esquerda =
+  anterior. No botão "⌨ Atalhos", no topo, dá pra trocar a
+  tecla de quase todas as opções: clique na opção, aperte a
+  tecla desejada e fica salvo. Delete limpa o atalho e Esc
+  cancela. Padrões: F7 Bíblia, F6 avisos/carrossel, F5
+  congelar, F4 pânico, F8 tela preta e F9 logo.
+- Contagem regressiva: fica embaixo da ordem do culto, bem
+  visível. "Iniciar no telão" começa; "Editar" abre uma janelinha
+  para mudar horário, texto (ex.: "O culto começa em"), fundo,
+  cor do relógio e nome da igreja. Na mesma janelinha, o botão
+  "Meu fundo" deixa escolher uma imagem ou um vídeo seu para
+  ficar atrás do relógio (vídeo em loop, sem som), com o
+  controle "Escurecer o fundo" para a hora continuar legível;
+  o arquivo vai para a pasta "fundos", igual ao fundo das
+  letras, e dá para voltar aos fundos prontos na lista.
+  Na opção "Quando zerar, vai para" você escolhe o
+  destino ao zerar: primeira música/item da ordem, logo da
+  igreja ou carrossel de avisos. Fica salvo para a próxima vez.
+- Aparência: botão no topo abre uma janelinha para fundo animado,
+  fonte, tamanho, cor, alinhamento (esquerda, direita,
+  centralizado ou justificado), caixa do texto (como está
+  escrito, tudo MAIÚSCULO, tudo minúsculo ou primeira letra
+  maiúscula) e sombra da letra; salvar aplica na hora.
+- Meu fundo: na mesma janelinha de Aparência, o botão "Meu fundo"
+  deixa escolher uma imagem ou um vídeo seu do computador para
+  ficar atrás da letra no telão (vídeo roda em loop, sem som).
+  O controle "Escurecer o fundo" apaga o fundo para a letra
+  continuar fácil de ler. O arquivo escolhido é copiado para a
+  pasta "fundos", criada do lado do .exe, e continua valendo nas
+  próximas vezes que abrir. Para voltar a um fundo pronto, é só
+  escolher outro fundo na lista e salvar. Para levar para outro
+  notebook, copie junto a pasta "fundos".
+
+ONDE FICAM OS DADOS
+No arquivo projeta-louvor-dados.json, criado do lado do .exe na
+primeira vez, já com músicas e avisos de exemplo (pode editar ou
+excluir). Para levar para outro notebook: copie o .exe junto com
+esse arquivo (e a pasta "fundos", se usar fundo próprio).
+Para backup: copie esse arquivo de vez em quando.
+
+RECADO PRO PÚLPITO E HISTÓRICO
+- Na direita do operador tem "Recado pro púlpito": digite e
+  clique em "Enviar recado". Ele aparece só na tela de retorno
+  (endereço /retorno, com QR code logo abaixo do campo), junto
+  com o slide atual, o próximo e o relógio — nunca aparece no
+  telão da igreja. "Limpar" tira o recado. A tela de retorno pode
+  ficar aberta num tablet/celular no púlpito, mesmo Wi-Fi.
+  Também dá pra enviar/limpar pelo celular, na aba "✉ Recado".
+- Botão "Histórico" no topo: lista as músicas já projetadas,
+  com data e hora, pra não repetir sem perceber. Dá pra limpar.
+
+ENCERRAR
+Botão "Encerrar" no topo da tela do operador, no computador onde
+o programa está rodando. Não fica nenhuma janela de terminal
+aberta. Fechar só a aba do navegador não encerra o programa.
+
+PROBLEMAS COMUNS
+- Celular não abre o controle: confira se está no mesmo Wi-Fi do
+  notebook e se você clicou em "Permitir acesso" no firewall.
+  Alguns Wi-Fi de igreja isolam os aparelhos; nesse caso, crie um
+  ponto de acesso pelo celular ou ligue o notebook no mesmo roteador.
+- Celular caiu e pede senha: se o PIN estiver ligado, digite
+  a senha na tela "🔒 Senha do controle" e toque em
+  "Conectar". Não precisa ler o QR de novo.
+- Porta ocupada: se outro programa usar a porta 4780, feche o
+  outro programa ou abra o Projeta Louvor de novo depois.
+- O ícone do .exe é o padrão do Windows (o logo aparece dentro do
+  programa e na tela de espera). Se quiser, crie um atalho na área
+  de trabalho e troque o ícone dele pelo logo.png que vai junto:
+  botão direito no atalho → Propriedades → Alterar ícone.
+
+NOVIDADES DA VERSÃO 0.4.0-alpha (27/12/2026)
+- Página da música no celular: dois toques numa música da
+  ordem abrem uma página só dela, com TODOS os slides em
+  miniatura. Toque num slide pra projetar ele na hora — bom
+  pra quando o ministro volta pro começo ou pula pro meio da
+  música de repente. Anterior/Próximo continuam lá. O botão
+  "Voltar" retorna pra lista mantendo a música no telão; o
+  botão "Encerrar música" volta e abre o logo da igreja.
+- Botões menores no celular: Tela preta, Logo, Congelar,
+  Pânico e Avisos viraram uma fileirinha só de ícone, com a
+  palavrinha embaixo pra ninguém confundir.
+- Caixa do texto projetado (em Aparência): como está escrito,
+  tudo MAIÚSCULO, tudo minúsculo ou primeira letra maiúscula.
+  O alinhamento agora também tem o justificado, além de
+  esquerda, direita e centralizado.
+- Contagem regressiva: na janelinha da contagem, a opção
+  "Quando zerar, vai para" deixa escolher o destino: primeira
+  música/item da ordem, logo da igreja ou carrossel de avisos
+  (o seja bem-vindo e os outros avisos rodando).
+
+NOVIDADES DA VERSÃO 0.3.0-alpha (27/12/2026)
+- Bíblia mais rápida, no notebook e no celular: botão/aba
+  "📖 Bíblia" também dentro do operador. Dois cliques num
+  versículo projeta direto; um clique marca vários e o botão
+  de projetar continua. Digite a referência (ex.: JOA 3 16 ou
+  João 3:16) e aperte Enter pra projetar na hora. Também dá
+  pra buscar por um trecho do texto; dois cliques no resultado
+  projeta. Continua fora da ordem do culto, sem desmontar nada.
+- Atalhos configuráveis: botão "⌨ Atalhos" no topo do
+  operador. Clique numa opção, aperte a tecla que quiser e
+  fica salvo nos dados. Já vem com padrões prontos (F7 abre a
+  Bíblia). Vale no notebook e onde tiver teclado; no celular,
+  o uso normal continua por toque.
+- Celular redesenhado pra operar ao vivo: acabou o modo
+  Completo no celular. Ficaram as abas Operador, Música nova,
+  Bíblia, Avisos e Recado. Dá pra pesquisar/adicionar música
+  fora da lista, usar a Bíblia, escolher e lançar avisos ou
+  carrossel, subir imagem da galeria/WhatsApp e mandar recado
+  pro púlpito, tudo pelo celular durante o culto.
+- PIN: se o celular perder a senha/conexão, ele pede o PIN na
+  própria tela e reconecta depois de digitar, sem depender de
+  ler o QR outra vez.
+- Sobre: crédito atualizado para Leonardo Caetano dos Santos.
+
+NOVIDADES DA VERSÃO 0.2.0-alpha (27/12/2026)
+- Bíblia: aba "📖 Bíblia" na biblioteca. Importe um arquivo de
+  Bíblia no formato Zefania XML (o mesmo do OpenLP/Quelea), na
+  tradução que a igreja usa — fica salvo ao lado do programa
+  (biblia.xml) e funciona offline. Na hora da mensagem, procure
+  a referência (ex.: João 3:16), marque um ou mais versículos e
+  aperte "Projetar". Não mexe na ordem do culto; "Voltar pra
+  ordem" retorna pra onde estava. Também dá pelo celular.
+- Transmissão (OBS): botão "📺 Transmissão" no topo. Copie o
+  link e cole no OBS do OUTRO notebook (o da transmissão) como
+  "Fonte de navegador", com os dois no mesmo Wi-Fi. A letra sai
+  em faixa embaixo da imagem, junto com o telão. Cor da letra,
+  fundo, fonte e tamanho são editáveis ali, separados do telão.
+- Buscar música online: caixinha roxa separada na biblioteca,
+  "🌐 Buscar música online". Procura a letra no LRCLIB (grátis,
+  sem conta) e adiciona já dividida em slides. Precisa de
+  internet só na busca; depois funciona offline. Nem todo
+  louvor em português está lá.
+- Compositor: campo novo na música, aparece junto do título.
+  Em Aparência dá pra ligar o slide de abertura com nome da
+  música + compositor, o logo da igreja na tela de espera, o
+  modo leve pra notebook fraco e o tempo/avisos do carrossel.
+- Seções: marque [Verso], [Refrão], [Ponte] na letra (ou no
+  editor) e pule direto pro refrão com os botões "Pular pra".
+- Retoma de onde parou se o programa fechar/cair a luz no meio
+  do culto (encerrar pelo botão Encerrar começa limpo).
+- Backup automático: projeta-louvor-dados.json.bak ao lado do
+  programa. Em "⚙ Ajustes" dá pra baixar/restaurar backup e
+  pôr um PIN no controle do celular.
+- "🧪 Testar telão": checklist rápido + grade de teste com a
+  moldura 4:3 do projetor quadrado. A letra agora encolhe
+  sozinha pra caber em qualquer tela.
+- "🔒 Modo culto" no PC esconde as configurações e deixa só o
+  essencial pra voluntário novo. "🚨 Pânico" mostra o logo na
+  hora sem perder a posição. "✎ Corrigir próximo" arruma o
+  próximo slide sem mudar o que está no ar.
+- Avisos: imagem vira arquivo na pasta fundos (não pesa mais);
+  botão pra importar PDF/imagens do pregador como avisos.
+- Ordens salvas (manhã/noite), exportar/importar biblioteca,
+  favoritas e recentes, busca por trecho da letra.
+- Se a porta 4780 estiver ocupada, o programa tenta as
+  próximas e mostra o endereço certo. Se o QR não abrir no
+  celular, troque o endereço na caixinha do QR.
+
+Feito para a Igreja Evangélica Holiness de Caraguatatuba.
