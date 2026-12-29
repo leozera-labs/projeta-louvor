@@ -36,7 +36,7 @@ Os dados ficam ao lado do programa: `projeta-louvor-dados.json` (músicas, ordem
 - `codigo-fonte/app.ts` — programa completo
 - `docs/prints/` — capturas de todas as telas
 
-Versão atual: **0.4.0-alpha**. Ainda é alpha: está em teste real nos cultos.
+Versão atual: **0.4.0-alpha**. Ainda é alpha: está em teste real nos cultos. O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 
 ## Licença
 
