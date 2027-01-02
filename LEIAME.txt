@@ -1,5 +1,5 @@
 PROJETA LOUVOR — versão Windows (fora do Muse)
-Versão 0.4.0-alpha (27/12/2026) — a versão também aparece no
+Versão 0.5.0-beta (02/01/2027) — a versão também aparece no
 botão "ℹ Sobre", no topo da tela do operador.
 ================================================
 
@@ -36,13 +36,17 @@ COMO USAR
    O celular não tem mais modo Completo: a preparação continua
    no notebook e o celular ficou só com o que se usa ao vivo,
    em abas fáceis de tocar:
-   - "🎚 Operador": slide no ar, próximo slide, Anterior/
-     Próximo, fileirinha de ícones (preta, logo, congelar,
-     pânico, avisos) e ordem do culto. Dois toques numa
-     música abrem a página dela com todos os slides em
-     miniatura, pra tocar direto na parte que o ministro
-     voltar ou pular. "Voltar" mantém a música no telão;
-     "Encerrar música" abre o logo da igreja.
+   - "🎚 Operador": a ordem do culto logo no começo, a
+     fileirinha de ícones (preta, logo, congelar, pânico,
+     avisos) e os botões Texto rápido, Desfazer e Ensaio.
+     Dois toques numa música abrem a página dela com todos
+     os slides em miniatura, Anterior/Próximo e o trecho no
+     ar destacado em verde, pra tocar direto na parte que o
+     ministro voltar ou pular. "Voltar" mantém a música no
+     telão; "Encerrar música" abre o logo da igreja.
+     Em cima das abas tem o tema deste celular (seguir o
+     celular, escuro ou claro); cada aparelho tem o seu e
+     o telão nunca muda com o tema.
    - "♪ Música nova": busca online em caixinha roxa separada
      ou cadastro manual, pra salvar, pôr na ordem ou projetar
      uma música que não estava na lista.
@@ -150,6 +154,60 @@ PROBLEMAS COMUNS
   de trabalho e troque o ícone dele pelo logo.png que vai junto:
   botão direito no atalho → Propriedades → Alterar ícone.
 
+NOVIDADES DA VERSÃO 0.5.0-beta (02/01/2027)
+O programa saiu do alpha e entrou em beta: já rodou em culto
+de verdade e agora é testar com mais gente usando.
+- Celular mais enxuto: a ordem do culto vem logo no começo.
+  Saíram as prévias "No ar"/"A seguir" e os botões Anterior/
+  Próximo da tela principal. Na página da música saíram só a
+  prévia "No ar"; Anterior/Próximo e os quadradinhos com o
+  trecho no ar em verde continuam.
+- Tema do operador: em "⚙ Ajustes" (computador) e em cima
+  das abas (celular), escolha Escuro, Claro ou Seguir o
+  sistema. Vale só naquele aparelho. O telão permanece como
+  foi configurado: fundo, fonte, tamanho e alinhamento.
+- Contagem com avisos: na janelinha da contagem, ligue
+  "Mostrar os avisos rodando junto da contagem" e o carrossel
+  de avisos passa na mesma tela do relógio. Desligado, fica
+  como antes. Ao zerar, vale o destino já escolhido.
+- Logo da igreja com tamanho regulável em Aparência (o logo
+  estava pequeno no telão). Bíblia mantém a posição da lista
+  ao projetar e quando a conexão cai e volta. Na transmissão
+  (OBS), vários versículos trocam sozinhos, um por vez, a
+  cada 5 segundos; no telão continuam todos fixos.
+- Texto rápido (tecla T ou botão): aviso de última hora,
+  escreve e aperta Enter pra projetar, sem entrar na ordem.
+  Também pelo celular.
+- Desfazer (tecla Z ou botão): volta à projeção anterior,
+  pra corrigir um toque errado na hora.
+- Modo ensaio (botão 🎭 Ensaio): passa o culto sem a
+  congregação ver — o telão mostra só a tela de espera e a
+  transmissão fica vazia, enquanto operador e retorno
+  acompanham. Uma faixa roxa avisa que o ensaio está ligado.
+- Ordem do culto com duração estimada por item (botão
+  "⏱ min") e total acumulado, e nota só para a equipe
+  (botão "📝 Nota"), que nunca aparece no telão.
+- Conferência antes do culto: o botão "🧪 Testar telão"
+  agora também lista o que falta resolver (ordem vazia,
+  Bíblia não importada, telão não aberto, arquivo faltando),
+  sem bloquear o uso.
+- Importar músicas do Holyrics/OpenLyrics, texto ou JSON:
+  botão na biblioteca. As músicas entram sem apagar as que
+  já existem e as duplicadas são ignoradas com aviso.
+- Estilo só de uma música: no editor da música, fundo,
+  alinhamento, cor e tamanho próprios, herdando o estilo
+  geral no que ficar vazio.
+- Instalação nova já vem com um culto de exemplo montado
+  (boas-vindas, músicas de exemplo e um versículo), fácil
+  de apagar. Quem já usa não ganha nada novo nos dados.
+- Prévias "No ar"/"A seguir" do computador com proporção
+  fixa, sem achatar. Sobre atualizado: feito para as
+  igrejas brasileiras.
+- Para atualizar de versão: copie junto do programa novo o
+  projeta-louvor-dados.json, a pasta "fundos" e o
+  biblia.xml. Os dados antigos abrem normalmente e ganham
+  as opções novas com os padrões de sempre.
+
 NOVIDADES DA VERSÃO 0.4.0-alpha (27/12/2026)
 - Página da música no celular: dois toques numa música da
   ordem abrem uma página só dela, com TODOS os slides em
@@ -238,4 +296,4 @@ NOVIDADES DA VERSÃO 0.2.0-alpha (27/12/2026)
   próximas e mostra o endereço certo. Se o QR não abrir no
   celular, troque o endereço na caixinha do QR.
 
-Feito para a Igreja Evangélica Holiness de Caraguatatuba.
+Feito para as igrejas brasileiras, por Leonardo Caetano dos Santos.

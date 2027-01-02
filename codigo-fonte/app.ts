@@ -11,8 +11,8 @@ let PORT = Number(process.env.PORT || 4780); // pode subir se a porta estiver oc
 // Versao gerenciada pelo Jarvis a pedido do Leozera (27/12/2026): alpha,
 // cada leva de correcao sobe o patch (0.1.1-alpha), funcao nova relevante
 // sobe o minor (0.2.0-alpha). O "Sobre" do operador mostra esta versao.
-const APP_VERSION = "0.4.0-alpha";
-const APP_VERSION_DATE = "27/12/2026";
+const APP_VERSION = "0.5.0-beta";
+const APP_VERSION_DATE = "02/01/2027";
 const exeName = basename(process.execPath).toLowerCase();
 const baseDir = exeName.includes("projeta") ? dirname(process.execPath) : process.cwd();
 const dataPath = join(baseDir, "projeta-louvor-dados.json");
@@ -31,6 +31,7 @@ const DEFAULT_SHORTCUTS: Record<string, string> = {
   shortcuts: "alt+k", countdown: "alt+c", history: "alt+h", test: "alt+q",
   cult: "alt+m", return: "alt+v", stage: "alt+r", online: "alt+o",
   newSong: "alt+n", search: "alt+b", projectSelected: "alt+p",
+  quickText: "t", undo: "z", rehearsal: "alt+e",
 };
 
 function seed() {
@@ -38,12 +39,14 @@ function seed() {
   const s2 = { id: uid(), title: "Exemplo — Eu confio", lyrics: "Mesmo sem ver, eu confio\nMesmo sem entender, eu espero\n\nTua mão me sustenta\nTeu amor me levanta", slides: ["Mesmo sem ver, eu confio\nMesmo sem entender, eu espero", "Tua mão me sustenta\nTeu amor me levanta"] };
   const n1 = { id: uid(), title: "Boas-vindas", text: "Seja bem-vindo!\nQue bom ter você aqui.", image: "" };
   const n2 = { id: uid(), title: "Silencie o celular", text: "Por favor, silencie o celular.\nVamos adorar juntos.", image: "" };
+  const n3 = { id: uid(), title: "Versículo de exemplo — João 3:16", text: "Porque Deus amou o mundo de tal maneira, que deu o seu Filho unigenito, para que todo aquelle que n'elle crê não pereça, mas tenha a vida eterna.\nJoão 3:16", image: "" };
   return {
-    songs: [s1, s2], notices: [n1, n2], history: [],
+    songs: [s1, s2], notices: [n1, n2, n3], history: [],
     service: [
-      { uid: uid(), type: "notice", id: n1.id },
-      { uid: uid(), type: "song", id: s1.id },
-      { uid: uid(), type: "song", id: s2.id },
+      { uid: uid(), type: "notice", id: n1.id, durationMin: 2, note: "Exemplo: apague e monte a ordem do seu culto" },
+      { uid: uid(), type: "song", id: s1.id, durationMin: 5, note: "" },
+      { uid: uid(), type: "notice", id: n3.id, durationMin: 1, note: "" },
+      { uid: uid(), type: "song", id: s2.id, durationMin: 5, note: "" },
     ],
     savedServices: [],
     settings: { countdownTime: "19:00", countdownText: "O culto começa em", countdownBg: "gradiente", countdownColor: "#ffffff", church: "Igreja Evangélica Holiness de Caraguatatuba", bg: "gradiente", font: "Segoe UI, Arial, sans-serif", fontSize: 64, color: "#ffffff", align: "center", textCase: "original", countdownEndAction: "first", shadow: true, customBg: { kind: "", name: "", file: "" }, bgDim: 35, countdownCustomBg: { kind: "", name: "", file: "" }, countdownBgDim: 35, churchLogo: { kind: "", name: "", file: "" }, titleSlide: false, lightMode: false, controlPin: "", carouselSeconds: 6, carouselNoticeIds: [], transmission: { color: "#ffffff", bgOn: true, bgColor: "#000000", font: "Segoe UI, Arial, sans-serif", fontSize: 44 } },
@@ -84,6 +87,10 @@ function ensureSettings() {
   if (!["original","upper","lower","capitalize"].includes(st.textCase)) st.textCase = "original";
   if (!["left","center","right","justify"].includes(st.align)) st.align = "center";
   if (!["first","logo","carousel"].includes(st.countdownEndAction)) st.countdownEndAction = "first";
+  // 0.5.0-beta: tamanho do logo da igreja no telao (100 = tamanho de antes)
+  // e avisos rodando junto da contagem (opcional, padrao desligado).
+  if (typeof st.churchLogoSize !== "number" || st.churchLogoSize < 40 || st.churchLogoSize > 160) st.churchLogoSize = 120;
+  if (typeof st.countdownNotices !== "boolean") st.countdownNotices = false;
   if (!Array.isArray(st.carouselNoticeIds)) st.carouselNoticeIds = [];
   if (!st.transmission) st.transmission = { color: "#ffffff", bgOn: true, bgColor: "#000000", font: "Segoe UI, Arial, sans-serif", fontSize: 44 };
   // Atalhos: dados antigos ganham os padroes; os que ele trocou ficam.
@@ -114,7 +121,7 @@ function saveState() {
   } catch {}
 }
 
-let live: any = { frozen: false, display: { mode: "logo" }, pending: null, countdownEnd: 0, stageMessage: "", pos: null, returnPos: null, connections: { controle: 0, telao: 0, retorno: 0, transmissao: 0, operador: 0 } };
+let live: any = { frozen: false, rehearsal: false, undoStack: [], display: { mode: "logo" }, pending: null, countdownEnd: 0, stageMessage: "", pos: null, returnPos: null, connections: { controle: 0, telao: 0, retorno: 0, transmissao: 0, operador: 0 } };
 let resumed = false;
 try {
   if (existsSync(statePath)) {
@@ -196,7 +203,7 @@ function step(dir: number) {
     return;
   }
   const pos = basePos();
-  if (pos && pos.type === "bible") return; // versiculo ao vivo: nao pula pra ordem
+  if (pos && (pos.type === "bible" || pos.type === "quick")) return; // versiculo/texto rapido ao vivo: nao pula pra ordem
   if (!pos) {
     if (!data.service.length) return;
     const it = dir > 0 ? data.service[0] : data.service[data.service.length - 1];
@@ -273,6 +280,7 @@ try {
 } catch (e) { console.error("Migracao de imagens de aviso:", e); }
 
 function action(a: any): any {
+  const beforeUndo = JSON.stringify({ d: live.display, p: live.pos, f: live.frozen, pend: live.pending, ce: live.countdownEnd, rp: live.returnPos });
   switch (a.type) {
     case "next": step(1); break;
     case "prev": step(-1); break;
@@ -328,6 +336,29 @@ function action(a: any): any {
       showDisplay({ mode: "slide", uid: null, type: "bible", id: "biblia", index: 0, title: ref, ref, section: "Bíblia", lines, image: "" });
       break;
     }
+    case "quickText": {
+      const text = String(a.text || "").trim().slice(0, 600);
+      if (!text) return { ok: false, error: "Escreva o texto do aviso." };
+      const pos = basePos();
+      if (pos && pos.type !== "bible" && pos.type !== "quick") live.returnPos = pos;
+      live.frozen = false;
+      showDisplay({ mode: "slide", uid: null, type: "quick", id: "rapido", index: 0, title: "Aviso", section: "", lines: text, image: "" });
+      break;
+    }
+    case "toggleRehearsal":
+      live.rehearsal = !live.rehearsal; saveState();
+      break;
+    case "undo": {
+      const prev = live.undoStack.pop();
+      if (prev) {
+        live.display = prev.display; live.pos = prev.pos; live.frozen = !!prev.frozen;
+        live.pending = prev.pending || null; live.countdownEnd = prev.countdownEnd || 0;
+        live.returnPos = prev.returnPos || null;
+        if (live.display.mode === "countdown") armCountdownTimer();
+        saveState();
+      }
+      break;
+    }
     case "returnToService": {
       const rp = live.returnPos;
       if (rp && rp.type && rp.id) { project(rp.uid || null, rp.type, rp.id, rp.index || 0); live.returnPos = null; }
@@ -337,6 +368,15 @@ function action(a: any): any {
     }
   }
   if (a.type === "black" || a.type === "logo" || a.type === "carousel") saveState();
+  // Desfazer: guarda o estado anterior quando a projecao muda de verdade.
+  if (a.type !== "undo" && a.type !== "toggleRehearsal" && a.type !== "stageMessage" && a.type !== "clearStageMessage" && a.type !== "clearHistory") {
+    const afterUndo = JSON.stringify({ d: live.display, p: live.pos, f: live.frozen, pend: live.pending, ce: live.countdownEnd, rp: live.returnPos });
+    if (afterUndo !== beforeUndo) {
+      const b = JSON.parse(beforeUndo);
+      live.undoStack.push({ display: b.d, pos: b.p, frozen: b.f, pending: b.pend, countdownEnd: b.ce, returnPos: b.rp });
+      if (live.undoStack.length > 30) live.undoStack = live.undoStack.slice(-30);
+    }
+  }
   broadcast();
   return { ok: true };
 }
@@ -378,6 +418,30 @@ h2{font-size:16px;margin:0 0 10px;color:#c7d2fe;text-transform:uppercase;letter-
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:50}
 .modalbox{background:#0e1630;border:1px solid #33477a;border-radius:18px;padding:22px;width:min(760px,94vw);max-height:92vh;overflow:auto}
 label{display:block;margin:12px 0 5px;color:#c7d2fe;font-size:14px}
+/* Tema claro do operador (0.5.0-beta): so telas do operador; o telao nao muda. */
+body.light{background:#eef2f7;color:#0f172a}
+body.light button{background:#fff;color:#0f172a;border-color:#cbd5e1}
+body.light button:hover{background:#e2e8f0}
+body.light button.primary{color:#fff}
+body.light input,body.light textarea,body.light select{background:#fff;color:#0f172a;border-color:#cbd5e1}
+body.light h2{color:#3730a3}
+body.light .item,body.light .slidecard,body.light .librow,body.light .verse,body.light .thumb{background:#fff;border-color:#cbd5e1;color:#0f172a}
+body.light .item.sel,body.light .librow.sel,body.light .verse.sel{background:#fef3c7;border-color:#f59e0b}
+body.light .thumb.live{background:#dcfce7}
+body.light .item small{color:#475569}
+body.light .modalbox{background:#fff;border-color:#cbd5e1;color:#0f172a}
+body.light label{color:#3730a3}
+body.light section,body.light section.box{background:#fff;border-color:#cbd5e1}
+body.light header{background:#fff;border-bottom-color:#cbd5e1}
+body.light .chips button,body.light .panels button{color:#475569}
+body.light .chips button.on{background:#e0e7ff;color:#0f172a}
+body.light .iconrow button small{color:#3730a3}
+body.light .songhead h2{color:#0f172a}
+body.light [style*="color:#94a3c7"]{color:#475569!important}
+body.light [style*="color:#c7d2fe"]{color:#3730a3!important}
+body.light [style*="color:#fbbf24"]{color:#b45309!important}
+body.light [style*="border-top:1px solid #26355e"]{border-top-color:#cbd5e1!important}
+body.light [style*="border:1px solid #26355e"]{border-color:#cbd5e1!important}
 `;
 
 const COMMON_JS = `
@@ -476,7 +540,9 @@ const SHORTCUT_DEFS=[
  ['test','Testar telão','alt+q'],['cult','Modo culto','alt+m'],
  ['return','Voltar pra ordem','alt+v'],['stage','Recado pro púlpito','alt+r'],
  ['online','Buscar música online','alt+o'],['newSong','Nova música','alt+n'],
- ['search','Buscar na biblioteca','alt+b'],['projectSelected','Projetar selecionado','alt+p']];
+ ['search','Buscar na biblioteca','alt+b'],['projectSelected','Projetar selecionado','alt+p'],
+ ['quickText','Texto rápido (aviso de última hora)','t'],['undo','Desfazer última projeção','z'],
+ ['rehearsal','Modo ensaio (liga/desliga)','alt+e']];
 function getShortcuts(){const out={};for(const d of SHORTCUT_DEFS)out[d[0]]=d[2];
  const saved=S&&S.data&&S.data.settings&&S.data.settings.shortcuts;
  if(saved)for(const k in saved)if(k in out)out[k]=saved[k];return out;}
@@ -504,9 +570,23 @@ function splitLyricsSections(lyrics,per){
  return{slides,sections};}
 `;
 
+// Tema do operador por aparelho (0.5.0-beta): escuro, claro ou seguir o
+// sistema (Windows/celular). Guardado neste aparelho, nao sincroniza e
+// nunca muda o telao, o retorno nem a transmissao.
+const THEME_JS = `
+function getTheme(){const t=localStorage.getItem('pl-theme');return ['dark','light','system'].includes(t)?t:'system';}
+function applyTheme(){const t=getTheme();const light=t==='light'||(t==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches);
+ document.body.classList.toggle('light',!!light);
+ const sel=document.getElementById('themeSel');if(sel)sel.value=t;}
+function setTheme(t){localStorage.setItem('pl-theme',t);applyTheme();}
+if(window.matchMedia)matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyTheme);
+applyTheme();
+`;
+
 const BIBLE_JS = `
 let bibleMeta=null, bibleBook=0, bibleChapter=1, bibleVerses=[], bibleSel=new Set();
 let bibleRefQ='', bibleSearchQ='', bibleResults=null, bibleLoading=false;
+let bibleResetScroll=false, bibleScrollTo=0;
 const BIBLE_ALIASES={'genesis':['gn','gen'],'exodo':['ex','exo'],'levitico':['lv','lev'],'numeros':['nm','num'],'deuteronomio':['dt','deu'],'josue':['js','jos'],'juizes':['jz','jui'],'rute':['rt','rut'],'1 samuel':['1sm','1sam'],'2 samuel':['2sm','2sam'],'1 reis':['1rs'],'2 reis':['2rs'],'1 cronicas':['1cr'],'2 cronicas':['2cr'],'esdras':['ed','esd'],'neemias':['ne','nee'],'ester':['et','est'],'jo':['job'],'salmos':['sl','sal','ps'],'proverbios':['pv','pro'],'eclesiastes':['ec','ecl'],'cantares':['ct','can','cantico','canticos'],'isaias':['is','isa'],'jeremias':['jr','jer'],'lamentacoes':['lm','lam'],'ezequiel':['ez','eze'],'daniel':['dn','dan'],'oseias':['os','ose'],'joel':['jl'],'amos':['am'],'obadias':['ob','oba'],'jonas':['jn','jon'],'miqueias':['mq','miq'],'naum':['na'],'habacuque':['hc','hab'],'sofonias':['sf','sof'],'ageu':['ag'],'zacarias':['zc','zac'],'malaquias':['ml','mal'],'mateus':['mt','mat'],'marcos':['mc','mar'],'lucas':['lc','luc'],'joao':['jo','joa','jhn'],'atos':['at','ato'],'romanos':['rm','rom'],'1 corintios':['1co','1cor'],'2 corintios':['2co','2cor'],'galatas':['gl','gal'],'efesios':['ef','efe'],'filipenses':['fp','fil'],'colossenses':['cl','col'],'1 tessalonicenses':['1ts','1tes'],'2 tessalonicenses':['2ts','2tes'],'1 timoteo':['1tm','1tim'],'2 timoteo':['2tm','2tim'],'tito':['tt','tit'],'filemom':['fm','flm'],'hebreus':['hb','heb'],'tiago':['tg','tia'],'1 pedro':['1pe','1ped'],'2 pedro':['2pe','2ped'],'1 joao':['1jo','1joa'],'2 joao':['2jo','2joa'],'3 joao':['3jo','3joa'],'judas':['jd','jud'],'apocalipse':['ap','apo']};
 async function ensureBibleMeta(){if(bibleMeta)return true;
  try{const j=await (await fetch('/api/bible/meta')).json();
@@ -523,6 +603,10 @@ function findBibleBook(name){
  return bibleMeta.books.findIndex(b=>normTxt(b.name).split(' ').map(w=>w[0]).join('')===qc);}
 function renderBible(force){
  const el=document.getElementById('biblePanel');if(!el)return;
+ // Manter a posicao da lista ao projetar e apos reconectar (nunca voltar ao topo).
+ const oldVerses=document.getElementById('bVerses'),oldResults=document.getElementById('bResults');
+ const keepVersesScroll=bibleResetScroll?0:(oldVerses?oldVerses.scrollTop:0);
+ const keepResultsScroll=oldResults?oldResults.scrollTop:0;
  const ae=document.activeElement;
  if(!force&&ae&&el.contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName))return;
  if(!bibleMeta){el.innerHTML='<p style="color:#94a3c7;font-size:14px;line-height:1.55">Nenhuma Bíblia importada ainda.<br><br>Baixe um arquivo de Bíblia no formato <b>Zefania XML</b> (o mesmo que OpenLP e Quelea usam), na tradução que a igreja usa, e importe aqui. Fica salvo ao lado do programa e funciona offline.</p>'
@@ -535,7 +619,7 @@ function renderBible(force){
  +'<div class=row><input id=bRef placeholder="Ex.: JOA 3 16 ou João 3:16" value="'+esc(bibleRefQ)+'" oninput="bibleRefQ=this.value" onkeydown="if(event.key===\\'Enter\\')gotoRef()"><button class="primary" style="flex:0" onclick="gotoRef()">Projetar</button></div>'
  +'<label>Buscar por trecho do texto</label>'
  +'<div class=row><input id=bSearch placeholder="Ex.: o senhor é o meu pastor" value="'+esc(bibleSearchQ)+'" oninput="bibleSearchQ=this.value" onkeydown="if(event.key===\\'Enter\\')searchBible()"><button style="flex:0" onclick="searchBible()">Buscar</button></div>'
- +(bibleResults?'<div style="margin-top:10px;max-height:32vh;overflow:auto">'
+ +(bibleResults?'<div id=bResults style="margin-top:10px;max-height:32vh;overflow:auto">'
    +(bibleResults.length?bibleResults.map((r,i)=>'<div class="verse" title="Dois cliques projeta" onclick="pickSearchResult('+i+',false)" ondblclick="pickSearchResult('+i+',true)"><span><b>'+esc(r.bookName)+' '+r.chapter+':'+r.verse+'</b> '+esc(r.text)+'</span></div>').join('')
      :'<span style="color:#fbbf24;font-size:14px">Nada encontrado com esse trecho.</span>')
    +'</div><div style="color:#94a3c7;font-size:12px;margin-top:4px">Clique abre o capítulo · dois cliques projeta o versículo.</div>':'')
@@ -544,7 +628,7 @@ function renderBible(force){
  +'<div style="flex:0 0 96px"><label style="margin-top:0">Capítulo</label><select id=bChapter onchange="bibleChapter=Number(this.value);loadBibleChapter()">'
  +Array.from({length:book.chapters},(_,i)=>'<option value="'+(i+1)+'"'+(i+1===bibleChapter?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select></div></div>'
  +'<div id=bVerses style="margin-top:10px;max-height:46vh;overflow:auto">'
- +(bibleVerses.length?bibleVerses.map((v,i)=>'<label class="verse'+(bibleSel.has(i+1)?' sel':'')+'" title="Dois cliques projeta este versículo" ondblclick="event.preventDefault();projectVerse('+(i+1)+')"><input type="checkbox" '+(bibleSel.has(i+1)?'checked':'')+' onchange="toggleVerse('+(i+1)+',this.checked,this)"><span><b>'+(i+1)+'</b> '+esc(v)+'</span></label>').join('')
+ +(bibleVerses.length?bibleVerses.map((v,i)=>'<label data-verse="'+(i+1)+'" class="verse'+(bibleSel.has(i+1)?' sel':'')+'" title="Dois cliques projeta este versículo" ondblclick="event.preventDefault();projectVerse('+(i+1)+')"><input type="checkbox" '+(bibleSel.has(i+1)?'checked':'')+' onchange="toggleVerse('+(i+1)+',this.checked,this)"><span><b>'+(i+1)+'</b> '+esc(v)+'</span></label>').join('')
   :'<span style="color:#94a3c7">Carregando versículos...</span>')
  +'</div>'
  +'<div style="color:#94a3c7;font-size:12px;margin-top:6px">Um clique seleciona (dá pra juntar vários) · <b>dois cliques projeta direto</b>.</div>'
@@ -552,9 +636,14 @@ function renderBible(force){
  +'<div class=row style="margin-top:8px"><button onclick="act({type:\\'returnToService\\'})">↩ Voltar pra ordem</button>'
  +'<button onclick="document.getElementById(\\'bibleFile2\\').click()">Trocar Bíblia</button></div>'
  +'<input type="file" id="bibleFile2" accept=".xml,text/xml" style="display:none" onchange="importBible(this)">';
+ const nv=document.getElementById('bVerses');if(nv)nv.scrollTop=keepVersesScroll;
+ const nr=document.getElementById('bResults');if(nr)nr.scrollTop=keepResultsScroll;
+ if(bibleScrollTo&&nv){const row=nv.querySelector('[data-verse="'+bibleScrollTo+'"]');
+  if(row)nv.scrollTop=Math.max(0,row.offsetTop-nv.offsetTop-40);bibleScrollTo=0;}
+ bibleResetScroll=false;
  if(!bibleVerses.length&&!bibleLoading)loadBibleChapter();}
 async function loadBibleChapter(keepSel){
- if(!keepSel)bibleSel=new Set();
+ if(!keepSel){bibleSel=new Set();bibleResetScroll=true;}
  bibleLoading=true;
  try{const j=await (await fetch('/api/bible/chapter?book='+bibleBook+'&chapter='+bibleChapter)).json();
   bibleVerses=j.ok?j.verses:[];}catch(e){bibleVerses=[];}
@@ -576,7 +665,7 @@ async function gotoRef(){
  if(idx<0){alert('Não achei esse livro na Bíblia importada.');return;}
  bibleBook=idx;bibleChapter=Number(m[2]);
  await loadBibleChapter(true);
- const a=Number(m[3]),b=m[4]?Number(m[4]):a;
+ const a=Number(m[3]),b=m[4]?Number(m[4]):a;bibleScrollTo=a;
  bibleSel=new Set();for(let n=a;n<=b;n++)bibleSel.add(n);
  renderBible(true);projectBibleSel();}
 async function searchBible(){
@@ -590,7 +679,7 @@ async function pickSearchResult(i,project){
  const r=bibleResults&&bibleResults[i];if(!r)return;
  bibleBook=r.book;bibleChapter=r.chapter;
  await loadBibleChapter(true);
- bibleSel=new Set([r.verse]);renderBible(true);
+ bibleSel=new Set([r.verse]);bibleScrollTo=r.verse;renderBible(true);
  if(project)projectBibleSel();}
 async function importBible(input){const f=input.files&&input.files[0];if(!f)return;
  const fd=new FormData();fd.append('file',f);
@@ -612,7 +701,7 @@ main{display:grid;grid-template-columns:280px 1fr 300px;gap:12px;padding:12px 16
 section{background:#0e1630;border:1px solid #26355e;border-radius:16px;padding:12px}
 .col{max-height:calc(100vh - 110px);overflow:auto}
 .previews{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin-bottom:10px}
-.preview{min-height:104px;font-size:21px;padding:12px;line-height:1.4;overflow:auto;max-height:190px}
+.preview{aspect-ratio:4/3;min-height:0;max-height:none;font-size:21px;padding:12px;line-height:1.4;overflow:auto}
 .preview.nextpv{font-size:18px;color:#cbd5e1}
 body.cult .config-only{display:none!important}
 .chips{display:flex;gap:6px;margin-bottom:8px}.chips button{flex:1;padding:7px 4px;font-size:13px;color:#94a3c7}
@@ -641,6 +730,7 @@ header .hbtns{margin-left:0!important;flex-wrap:wrap}
 </style></head><body>
 <header><div class="logo">${LOGO_IMG}</div><div id="church" style="color:#c7d2fe;font-size:16px;font-weight:600"></div>
 <div class="hbtns" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="config-only" onclick="openHistory()">🕘 Histórico</button><button class="config-only" onclick="openAppearance()">🎨 Aparência</button><button class="config-only" onclick="openTransmission()">📺 Transmissão</button><button class="config-only" onclick="openSettings()">⚙ Ajustes</button><button class="config-only" onclick="openShortcuts()">⌨ Atalhos</button><button class="config-only" onclick="openCountdown()">⏱ Contagem</button><button class="config-only" onclick="openPreService()">🧪 Testar telão</button><button onclick="window.open('/telao','_blank')">Abrir telão</button><button class="config-only" onclick="window.open('/controle','_blank')">Controle</button><button id="cultBtn" onclick="toggleCult()">🔒 Modo culto</button><button class="config-only" onclick="openAbout()">ℹ Sobre</button><button onclick="quitProgram()" title="Fecha o programa (sem deixar janela aberta)">⏻ Encerrar</button></div></header>
+<div id="rehearsalBanner" style="display:none;margin:10px 16px 0;background:#3b0764;border:1px solid #a855f7;border-radius:12px;padding:10px 14px;font-weight:700">🎭 MODO ENSAIO LIGADO — a congregação vê só a tela de espera. Operador e retorno acompanham normalmente. <button class="iconbtn" onclick="act({type:'toggleRehearsal'})">Sair do ensaio</button></div>
 <div id="resumeBanner" style="display:none;margin:10px 16px 0;background:#3b2f0b;border:1px solid #f59e0b;border-radius:12px;padding:10px 14px">↩ O programa retomou de onde parou (tinha fechado no meio). Se não for isso, aperte <b>Logo</b> e siga normal. <button class="iconbtn" onclick="this.parentElement.style.display='none'">OK</button></div>
 <main>
  <section class="col"><h2>Biblioteca</h2>
@@ -654,6 +744,8 @@ header .hbtns{margin-left:0!important;flex-wrap:wrap}
    </div>
    <div style="margin-bottom:10px" class="config-only"><button id="addBtn" class="primary" style="width:100%" onclick="addCurrent()">+ Música (colar a letra)</button>
    <button id="importNoticeBtn" style="width:100%;margin-top:8px;display:none" onclick="document.getElementById('noticeFiles').click()">📄 Importar PDF/imagens do pregador</button>
+   <button id="importSongsBtn" style="width:100%;margin-top:8px" onclick="document.getElementById('songFiles').click()">⬆ Importar músicas (Holyrics/OpenLyrics/texto)</button>
+   <input type="file" id="songFiles" accept=".xml,.txt,.json,.holyrics" multiple style="display:none" onchange="importSongFiles(this)">
    <input type="file" id="noticeFiles" accept=".pdf,application/pdf,image/*" multiple style="display:none" onchange="importNoticeFiles(this)"></div>
   </div>
   <div id="library"></div>
@@ -680,13 +772,16 @@ header .hbtns{margin-left:0!important;flex-wrap:wrap}
    <button onclick="act({type:'panic'})" title="Mostra o logo da igreja na hora, sem perder a posição">🚨 Pânico</button>
    <button class="config-only" onclick="editNextSlide()" title="Corrige o próximo slide sem mudar o que está no ar">✎ Corrigir próximo</button>
    <button id="returnBtn" style="display:none" onclick="act({type:'returnToService'})">↩ Voltar pra ordem</button>
+    <button onclick="openQuickText()" title="Aviso de última hora (atalho T)">⚡ Texto rápido</button>
+    <button onclick="act({type:'undo'})" title="Volta à projeção anterior (atalho Z)">↩ Desfazer</button>
+    <button id="rehearsalBtn" onclick="act({type:'toggleRehearsal'})" title="Passar o culto sem a congregação ver">🎭 Ensaio</button>
   </div>
   <div id="sectionJump" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
   <section class="col"><h2 id="slidesTitle">Slides</h2><div id="slides"></div>
   <div style="color:#94a3c7;font-size:12px">Dois cliques num slide projeta ele no telão.</div></section>
  </div>
  <div>
-  <section class="col"><h2>Ordem do culto</h2><div id="service"></div>
+  <section class="col"><h2>Ordem do culto</h2><div id="serviceTotal" style="color:#94a3c7;font-size:13px;margin-bottom:8px"></div><div id="service"></div>
   <div style="color:#94a3c7;font-size:12px;margin-top:8px">Dois cliques projeta o item.</div>
   <div class="config-only" style="margin-top:10px;border-top:1px solid #26355e;padding-top:10px">
    <h2>Ordens salvas</h2>
@@ -723,6 +818,7 @@ header .hbtns{margin-left:0!important;flex-wrap:wrap}
 <div id="modal"></div>
 <div id="undoToast"><span id="undoText"></span><button class="primary" onclick="undoDelete()">Desfazer</button></div>
 <script>${COMMON_JS}
+${THEME_JS}
 ${BIBLE_JS}
 let sel=null, selSlide=0, libTab='song', libQuery='', libFilter='all', lastDeleted=null, undoTimer=null;
 function setLibFilter(f){libFilter=f;render();}
@@ -759,7 +855,8 @@ function render(){
  $('libChips').style.display=libTab==='song'?'flex':'none';
  $('chipAll').className=libFilter==='all'?'on':'';$('chipFav').className=libFilter==='fav'?'on':'';$('chipRecent').className=libFilter==='recent'?'on':'';
  $('addBtn').textContent=libTab==='song'?'+ Música (colar a letra)':'+ Aviso';
- $('importNoticeBtn').style.display=libTab==='notice'?'':'none';
+  $('importNoticeBtn').style.display=libTab==='notice'?'':'none';
+  $('importSongsBtn').style.display=libTab==='song'?'':'none';
  if(libTab==='bible')renderBible();
  const q=normTxt(libQuery.trim());
  let lib='';
@@ -775,6 +872,8 @@ function render(){
  const conn=S.live.connections||{};
  const ci=$('connInfo');if(ci)ci.innerHTML=conn.controle>0?'📱 Celular conectado ('+conn.controle+')':'📱 Celular: aguardando conexão...';
  $('returnBtn').style.display=S.live.returnPos?'':'none';
+ $('rehearsalBanner').style.display=S.live.rehearsal?'block':'none';
+ $('rehearsalBtn').textContent=S.live.rehearsal?'🎭 Sair do ensaio':'🎭 Ensaio';
  $('pinHint').textContent=d.settings.controlPin?' — PIN ativo (o QR já leva o PIN)':', sem login';
  const sv=$('savedServices');
  if(sv)sv.innerHTML=(d.savedServices||[]).map((o,i)=>'<div class="librow"><span class="nm">'+esc(o.name)+' <small style="color:#94a3c7">('+o.items.length+' itens)</small></span>'
@@ -791,9 +890,12 @@ function render(){
    const secs=[];it.slides.forEach((sl,i)=>{if(sl.section&&sl.section!=='Abertura'&&!secs.some(x=>x.name===sl.section))secs.push({name:sl.section,index:i});});
    $('sectionJump').innerHTML=secs.length?('<span style="color:#94a3c7;font-size:13px;align-self:center">Pular pra:</span>'+secs.map(x=>'<button class="secbtn" onclick="projectItem(\\''+sel.type+'\\',\\''+sel.id+'\\','+x.index+')">⏩ '+esc(x.name)+'</button>').join('')):'';
   }}else{$('slidesTitle').textContent='Slides';$('slides').innerHTML='<p style="color:#94a3c7">Selecione uma música ou aviso na biblioteca.</p>';$('sectionJump').innerHTML='';}
+ const totalMin=d.service.reduce((a,it)=>a+(Number(it.durationMin)||0),0);
+ $('serviceTotal').textContent=d.service.length?('Duração estimada: '+totalMin+' min'+(totalMin>=60?' ('+Math.floor(totalMin/60)+'h'+String(totalMin%60).padStart(2,'0')+')':'')+' · nota da equipe nunca é projetada'):'';
  $('service').innerHTML=d.service.map((it,i)=>{const x=slidesOf(it.type,it.id);if(!x)return'';
-  return '<div class="item '+(sel&&sel.uid===it.uid?'sel':'')+(isLive(it.type,it.id)?' live':'')+'" style="padding:8px 10px" onclick="selectService('+i+')" ondblclick="projectService('+i+')"><b style="font-size:15px">'+(i+1)+'. '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+'</b>'
-  +'<div class=row style="margin-top:6px"><button class="iconbtn" title="Projetar agora" onclick="event.stopPropagation();projectService('+i+')">▶ Projetar</button><button class="iconbtn" onclick="event.stopPropagation();moveService('+i+',-1)">↑</button><button class="iconbtn" onclick="event.stopPropagation();moveService('+i+',1)">↓</button><button class="iconbtn" onclick="event.stopPropagation();removeService('+i+')">Remover</button></div></div>';}).join('')
+  return '<div class="item '+(sel&&sel.uid===it.uid?'sel':'')+(isLive(it.type,it.id)?' live':'')+'" style="padding:8px 10px" onclick="selectService('+i+')" ondblclick="projectService('+i+')"><b style="font-size:15px">'+(i+1)+'. '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+(it.durationMin?' <small style="color:#94a3c7">· '+it.durationMin+' min</small>':'')+'</b>'
+   +(it.note?'<div style="color:#fbbf24;font-size:13px;margin-top:2px">📝 '+esc(it.note)+'</div>':'')
+   +'<div class=row style="margin-top:6px;flex-wrap:wrap"><button class="iconbtn" title="Projetar agora" onclick="event.stopPropagation();projectService('+i+')">▶ Projetar</button><button class="iconbtn" onclick="event.stopPropagation();moveService('+i+',-1)">↑</button><button class="iconbtn" onclick="event.stopPropagation();moveService('+i+',1)">↓</button><button class="iconbtn" title="Duração estimada em minutos" onclick="event.stopPropagation();editServiceDuration('+i+')">⏱ '+(it.durationMin||0)+' min</button><button class="iconbtn" title="Nota só para a equipe, nunca projetada" onclick="event.stopPropagation();editServiceNote('+i+')">📝 Nota</button><button class="iconbtn" onclick="event.stopPropagation();removeService('+i+')">Remover</button></div></div>';}).join('')
   ||'<p style="color:#94a3c7">Ordem vazia. Use o + na biblioteca.</p>';
 }
 function fmtCount(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;if(h>0)return h+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');if(m>0)return m+':'+String(sec).padStart(2,'0');return String(sec);}
@@ -810,6 +912,20 @@ function projectService(i){const it=S.data.service[i];sel={type:it.type,id:it.id
 function addToService(type,id){S.data.service.push({uid:Math.random().toString(36).slice(2,10),type,id});saveData();}
 function moveService(i,dir){const j=i+dir;if(j<0||j>=S.data.service.length)return;[S.data.service[i],S.data.service[j]]=[S.data.service[j],S.data.service[i]];saveData();}
 function removeService(i){S.data.service.splice(i,1);saveData();}
+function editServiceDuration(i){const it=S.data.service[i];if(!it)return;
+ const v=prompt('Duração estimada deste item, em minutos (0 = sem estimativa):',String(it.durationMin||0));
+ if(v===null)return;it.durationMin=Math.max(0,Math.min(600,Number(v)||0));saveData();}
+function editServiceNote(i){const it=S.data.service[i];if(!it)return;
+ const v=prompt('Nota só para a equipe (nunca aparece no telão):',it.note||'');
+ if(v===null)return;it.note=v.slice(0,200);saveData();}
+function openQuickText(){
+ $('modal').innerHTML='<div class=modal><div class=modalbox style="max-width:560px"><h2>⚡ Texto rápido</h2>'
+ +'<div style="color:#94a3c7;font-size:13px;margin-bottom:8px">Aviso de última hora: escreve e aperta Enter pra projetar. Não entra na ordem do culto.</div>'
+ +'<textarea id="quickTextInput" rows="3" placeholder="Ex.: Culto de oração quarta às 19h30"></textarea>'
+ +'<div class=row style="margin-top:14px"><button class=primary onclick="sendQuickText()">Projetar agora</button><button onclick="closeModal()">Cancelar</button></div></div></div>';
+ const el=$('quickTextInput');el.focus();
+ el.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendQuickText();}};}
+function sendQuickText(){const t=$('quickTextInput').value.trim();if(!t)return;closeModal();act({type:'quickText',text:t});}
 function delItem(type,id){
  const item=type==='song'?S.data.songs.find(x=>x.id===id):S.data.notices.find(x=>x.id===id);
  if(!item)return;
@@ -845,12 +961,13 @@ function openCountdown(){const st=S.data.settings;
  +'<input type="file" id="cBgFile" accept="image/*,video/*" style="display:none" onchange="uploadBg(this,\\'countdown\\')">'
  +'<div id="cBgName" style="color:#94a3c7;font-size:13px;margin-top:6px">'+(st.countdownCustomBg&&st.countdownCustomBg.file?('Atual: '+esc(st.countdownCustomBg.name)+' — fica salvo na pasta fundos, ao lado do programa.'):'Nenhum fundo seu ainda. Os fundos prontos acima continuam disponíveis.')+'</div>'
  +'<label>Escurecer o fundo: <span id="cDimLabel">'+(st.countdownBgDim==null?35:st.countdownBgDim)+'</span>%</label><input type="range" min="0" max="85" id="cDim" value="'+(st.countdownBgDim==null?35:st.countdownBgDim)+'" oninput="cDimLabel.textContent=this.value">'
+ +'<label><input type="checkbox" id="cNotices" style="width:auto"'+(st.countdownNotices?' checked':'')+'> Mostrar os avisos rodando junto da contagem (carrossel na mesma tela)</label>'
  +'<label>Quando zerar, vai para</label><select id="cEndAction">'+[['first','Primeira música/item da ordem'],['logo','Logo da igreja'],['carousel','Carrossel de avisos']].map(o=>'<option value="'+o[0]+'"'+(o[0]===(st.countdownEndAction||'first')?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'
  +'<label>Nome da igreja (tela de espera)</label><input id="cChurch" value="'+esc(st.church)+'">'
  +'<div class=row style="margin-top:16px"><button class=primary onclick="saveCountdown(true)">Salvar e iniciar no telão</button><button onclick="saveCountdown(false)">Salvar</button><button onclick="closeModal()">Cancelar</button></div></div></div>';}
 function saveCountdown(start){const st=S.data.settings;
  st.countdownTime=$('cTime').value;st.countdownText=$('cText').value;st.countdownBg=$('cBg').value;
- st.countdownColor=$('cColor').value;st.church=$('cChurch').value;st.countdownBgDim=Number($('cDim').value);st.countdownEndAction=$('cEndAction').value;saveData();closeModal();
+ st.countdownColor=$('cColor').value;st.church=$('cChurch').value;st.countdownBgDim=Number($('cDim').value);st.countdownEndAction=$('cEndAction').value;st.countdownNotices=$('cNotices').checked;saveData();closeModal();
  if(start)startCountdown();}
 function openAppearance(){const st=S.data.settings;
  $('modal').innerHTML='<div class=modal><div class=modalbox><h2>Aparência da letra</h2>'
@@ -873,6 +990,7 @@ function openAppearance(){const st=S.data.settings;
  +(st.churchLogo&&st.churchLogo.file?'<button onclick="removeChurchLogo()">Tirar logo da igreja</button>':'')+'</div>'
  +'<input type="file" id="aLogoFile" accept="image/*" style="display:none" onchange="uploadBg(this,\\'churchlogo\\')">'
  +'<div id="aLogoName" style="color:#94a3c7;font-size:13px;margin-top:6px">'+(st.churchLogo&&st.churchLogo.file?('Atual: '+esc(st.churchLogo.name)+' — aparece na tela de espera/logo do telão.'):'Sem logo da igreja: o telão mostra o logo do Projeta Louvor.')+'</div>'
+ +'<label>Tamanho do logo da igreja no telão: <span id="aLogoSizeLabel">'+(st.churchLogoSize||120)+'</span>%</label><input type="range" min="40" max="160" step="5" id="aLogoSize" value="'+(st.churchLogoSize||120)+'" oninput="aLogoSizeLabel.textContent=this.value">'
  +'<label>Carrossel de avisos: segundos por aviso</label><input type="number" id="aCarSecs" min="2" max="60" value="'+(st.carouselSeconds||6)+'">'
  +'<label>Avisos que entram no carrossel (nenhum marcado = todos)</label>'
  +'<div style="max-height:140px;overflow:auto;border:1px solid #26355e;border-radius:10px;padding:8px">'
@@ -883,6 +1001,7 @@ function saveAppearance(){const st=S.data.settings;
  st.bg=$('aBg').value;st.align=$('aAlign').value;st.textCase=$('aTextCase').value;st.fontSize=Number($('aFs').value);
  st.color=$('aColor').value;st.font=$('aFont').value;st.shadow=$('aShadow').checked;
  st.titleSlide=$('aTitleSlide').checked;st.lightMode=$('aLight').checked;
+ st.churchLogoSize=Math.max(40,Math.min(160,Number($('aLogoSize').value)||120));
  st.carouselSeconds=Math.max(2,Number($('aCarSecs').value)||6);
  st.carouselNoticeIds=[...document.querySelectorAll('.aCarNotice:checked')].map(x=>x.value);
  st.bgDim=Number($('aDim').value);
@@ -911,6 +1030,11 @@ function editSong(id,prefill){const s=prefill||(id?S.data.songs.find(x=>x.id===i
  +'<label>Título</label><input id=mTitle value="'+esc(s.title)+'">'
  +'<label>Compositor</label><input id=mComposer value="'+esc(s.composer||'')+'" placeholder="Quem compôs (pra dar o crédito)">'
  +'<label>Cole a letra — linha em branco separa um slide do outro</label><textarea id=mLyrics rows=10 placeholder="Primeira estrofe...&#10;&#10;[Refrão]&#10;Refrão aqui...">'+esc(s.lyrics)+'</textarea>'
+ +'<label>Estilo só desta música (vazio = usa o estilo geral)</label>'
+ +'<div class=row><div><label style="margin-top:0">Fundo</label><select id=mStyleBg><option value="">Herdar o geral</option>'+bgOptions((s.style&&s.style.bg)||'__herdar__',true)+'</select></div>'
+ +'<div><label style="margin-top:0">Alinhamento</label><select id=mStyleAlign>'+[['','Herdar'],['center','Centralizado'],['left','Esquerda'],['right','Direita'],['justify','Justificado']].map(o=>'<option value="'+o[0]+'"'+(o[0]===((s.style&&s.style.align)||'')?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div></div>'
+ +'<div class=row><div><label>Cor da letra</label><input type="color" id=mStyleColor value="'+esc((s.style&&s.style.color)||'#ffffff')+'" style="height:44px;padding:2px"><label style="margin-top:4px"><input type="checkbox" id=mStyleColorOn style="width:auto"'+(s.style&&s.style.color?' checked':'')+'> Usar esta cor</label></div>'
+ +'<div><label>Tamanho da letra (0 = herdar)</label><input type="number" id=mStyleFs min="0" max="110" value="'+((s.style&&s.style.fontSize)||0)+'"></div></div>'
  +'<label>Linhas por slide</label><select id=mPer>'+[2,3,4,5,6].map(n=>'<option '+(n===4?'selected':'')+'>'+n+'</option>').join('')+'</select>'
  +'<div id=mPreview style="margin-top:14px"></div>'
  +'<div class=row style="margin-top:16px"><button class=primary onclick="saveSong(\\''+s.id+'\\')">Salvar música</button><button onclick="closeModal()">Cancelar</button></div></div></div>';
@@ -928,8 +1052,13 @@ function saveSong(id){const title=$('mTitle').value.trim();
  const dup=S.data.songs.find(x=>x.id!==id&&normTxt(x.title)===normTxt(title));
  if(dup&&!confirm('Já existe uma música chamada "'+dup.title+'" na biblioteca. Salvar outra com o mesmo nome mesmo assim?'))return;
  const old=id?S.data.songs.find(x=>x.id===id):null;
+ const style={};
+ if($('mStyleBg').value)style.bg=$('mStyleBg').value;
+ if($('mStyleAlign').value)style.align=$('mStyleAlign').value;
+ if($('mStyleColorOn').checked)style.color=$('mStyleColor').value;
+ if(Number($('mStyleFs').value)>0)style.fontSize=Number($('mStyleFs').value);
  const song={id:id||Math.random().toString(36).slice(2,10),title,composer:$('mComposer').value.trim(),lyrics:$('mLyrics').value,
-  slides:pairs.map(x=>x.t),sections:pairs.map(x=>x.sec),favorite:old?!!old.favorite:false};
+   slides:pairs.map(x=>x.t),sections:pairs.map(x=>x.sec),favorite:old?!!old.favorite:false,style};
  if(id){const i=S.data.songs.findIndex(x=>x.id===id);S.data.songs[i]=song;}else S.data.songs.push(song);
  closeModal();saveData();}
 let noticeImage='';
@@ -959,6 +1088,7 @@ function openSettings(){const st=S.data.settings;
  +'<label>PIN do controle pelo celular (vazio = sem PIN)</label><input id=sPin inputmode="numeric" maxlength="8" value="'+esc(st.controlPin||'')+'" placeholder="Ex.: 1234">'
  +'<div style="color:#94a3c7;font-size:13px;margin-top:6px">Com PIN, só quem ler o QR code (que já leva o PIN) ou souber o PIN controla pelo celular. Telão, retorno e transmissão continuam abertos pra assistir.</div>'
  +'<label>Nome da igreja</label><input id=sChurch value="'+esc(st.church)+'">'
+ +'<label>Tema desta tela do operador (só neste aparelho; o telão não muda)</label><select id=sTheme onchange="setTheme(this.value)">'+[['system','Seguir o sistema (Windows)'],['dark','Escuro'],['light','Claro']].map(o=>'<option value="'+o[0]+'"'+(o[0]===getTheme()?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>'
  +'<h2 style="margin-top:18px">Backup dos dados</h2>'
  +'<div style="color:#94a3c7;font-size:13px;margin-bottom:8px">O programa já guarda um backup automático (.bak) ao lado dele. Aqui você baixa uma cópia ou restaura um backup.</div>'
  +'<div class=row><button onclick="location.href=\\'/api/backup\\'">⬇ Baixar backup</button><button onclick="document.getElementById(\\'restoreFile\\').click()">⬆ Restaurar backup</button></div>'
@@ -989,7 +1119,21 @@ async function copyTrans(){const url=window._transUrl||'';
  try{await navigator.clipboard.writeText(url);alert('Link da transmissão copiado: '+url);}
  catch(e){prompt('Copie o link da transmissão:',url);}}
 function openPreService(){
- $('modal').innerHTML='<div class=modal><div class=modalbox><h2>🧪 Antes do culto — teste rápido</h2>'
+ const d=S.data,st=d.settings,conn=S.live.connections||{},info=window._info||{};
+ const pend=[];
+ if(!d.service.length)pend.push('Ordem do culto vazia — monte a ordem antes de começar.');
+ if(d.service.some(it=>!slidesOf(it.type,it.id)))pend.push('Tem item na ordem que não está mais na biblioteca.');
+ if(d.songs.some(x=>!x.slides||!x.slides.length))pend.push('Tem música sem letra/slides na biblioteca.');
+ if(!info.bible)pend.push('Bíblia ainda não importada (aba Bíblia importa o arquivo Zefania).');
+ if(!conn.telao)pend.push('Telão ainda não aberto neste computador (botão Abrir telão).');
+ if(st.countdownNotices&&!d.notices.length)pend.push('Avisos junto da contagem ligados, mas nenhum aviso cadastrado.');
+ if(st.countdownEndAction==='carousel'&&!d.notices.length)pend.push('Contagem termina no carrossel, mas nenhum aviso cadastrado.');
+ if(info.missingMedia&&info.missingMedia.length)pend.push('Arquivo faltando na pasta fundos: '+info.missingMedia.join(', ')+'.');
+ if(S.live.rehearsal)pend.push('Modo ensaio está LIGADO — a congregação não vê a projeção.');
+ const pendHtml=pend.length?'<div style="background:#3b2f0b;border:1px solid #f59e0b;border-radius:12px;padding:12px 14px;margin-bottom:12px;line-height:1.7"><b>⚠ O que falta resolver:</b><br>'+pend.map(x=>'• '+esc(x)).join('<br>')+'</div>'
+  :'<div style="background:#052e16;border:1px solid #22c55e;border-radius:12px;padding:12px 14px;margin-bottom:12px">✅ Nada pendente na conferência automática.</div>';
+ $('modal').innerHTML='<div class=modal><div class=modalbox><h2>🧪 Antes do culto — conferência</h2>'
+ +pendHtml
  +'<div style="line-height:1.9;font-size:15px">'
  +'☐ Projetor ligado e cabo conectado<br>'
  +'☐ Windows + P → <b>Estender</b> (projetor como segunda tela)<br>'
@@ -1050,6 +1194,49 @@ async function importLibrary(input){const f=input.files&&input.files[0];if(!f)re
   saveData();alert('Importação pronta: '+added+' itens adicionados'+(skipped?', '+skipped+' já existiam e foram pulados':'')+'.');
  }catch(e){alert('Não consegui importar: '+(e.message||e));}
  input.value='';}
+function parseImportedSongs(name,text){
+ const out=[];const clean=t=>String(t||'').replace(/<[^>]+>/g,'').trim();
+ const decode=t=>{const ta=document.createElement('textarea');ta.innerHTML=String(t||'');return ta.value;};
+ if(/\\.json$/i.test(name)||/^\\s*[\\[{]/.test(text)){
+  try{const j=JSON.parse(text);const arr=Array.isArray(j)?j:(j.songs||j.musicas||[j]);
+   for(const x of arr){const title=x.title||x.name||x.nome||'';const lyrics=x.lyrics||x.letra||x.text||x.texto||'';
+    if(title&&lyrics)out.push({title:String(title),composer:String(x.composer||x.artist||x.autor||''),lyrics:String(lyrics)});}
+   if(out.length)return out;}catch(e){}}
+ if(/<song[\\s>]/i.test(text)&&/<verse/i.test(text)){ // OpenLyrics
+  const title=decode(clean((text.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1]||''))||name.replace(/\\.[^.]+$/,'');
+  const author=decode(clean((text.match(/<author[^>]*>([\\s\\S]*?)<\\/author>/i)||[])[1]||''));
+  const blocks=[];const vre=/<verse[^>]*name="([^"]*)"[^>]*>([\\s\\S]*?)<\\/verse>/gi;let m;
+  while((m=vre.exec(text))){const lines=decode(m[2].replace(/<br\\s*\\/?>/gi,'\\n').replace(/<[^>]+>/g,'')).trim();
+   if(lines){const sec=/^c/i.test(m[1])?'[Refrão]':/^b/i.test(m[1])?'[Ponte]':/^p/i.test(m[1])?'[Pré-refrão]':'';
+    blocks.push((sec?sec+'\\n':'')+lines);}}
+  if(blocks.length)out.push({title,composer:author,lyrics:blocks.join('\\n\\n')});
+  return out;}
+ if(/</.test(text)){ // XML generico / exportacao simples
+  const title=decode(clean((text.match(/<(?:title|titulo|name|nome)[^>]*>([\\s\\S]*?)<\\/(?:title|titulo|name|nome)>/i)||[])[1]||''))||name.replace(/\\.[^.]+$/,'');
+  const lyr=decode(clean((text.match(/<(?:lyrics|letra|text|texto)[^>]*>([\\s\\S]*?)<\\/(?:lyrics|letra|text|texto)>/i)||[])[1]||''));
+  if(lyr)out.push({title,composer:'',lyrics:lyr});
+  return out;}
+ const title=name.replace(/\\.[^.]+$/,'').trim();
+ if(text.trim())out.push({title,composer:'',lyrics:text.trim()});
+ return out;}
+async function importSongFiles(input){
+ const files=[...(input.files||[])];if(!files.length)return;
+ let added=0,skipped=0,failed=0;
+ for(const f of files){
+  try{const text=await f.text();const songs=parseImportedSongs(f.name,text);
+   if(!songs.length){failed++;continue;}
+   for(const x of songs){
+    if(S.data.songs.some(y=>normTxt(y.title)===normTxt(x.title))){skipped++;continue;}
+    const r=splitLyricsSections(x.lyrics,4);
+    const pairs=r.slides.map((t,i)=>({t:t.trim(),sec:r.sections[i]||''})).filter(y=>y.t);
+    if(!pairs.length){failed++;continue;}
+    S.data.songs.push({id:Math.random().toString(36).slice(2,10),title:x.title,composer:x.composer||'',
+     lyrics:x.lyrics,slides:pairs.map(y=>y.t),sections:pairs.map(y=>y.sec),favorite:false});
+    added++;}}
+  catch(e){failed++;}}
+ input.value='';
+ if(added)await saveData();
+ alert('Importação pronta: '+added+' música(s) adicionada(s)'+(skipped?', '+skipped+' duplicada(s) ignorada(s)':'')+(failed?', '+failed+' arquivo(s) não reconhecido(s)':'')+'. Nada foi apagado da biblioteca.');}
 async function importNoticeFiles(input){const files=[...(input.files||[])];if(!files.length)return;
  let done=0;
  for(const f of files){
@@ -1164,6 +1351,9 @@ function runShortcut(id){
   case 'newSong':setLibTab('song');editSong();break;
   case 'search':{if(libTab==='bible')setLibTab('song');const el=$('libSearch');if(el)el.focus();break;}
   case 'projectSelected':if(sel)projectItem(sel.type,sel.id,selSlide);break;
+  case 'quickText':openQuickText();break;
+  case 'undo':act({type:'undo'});break;
+  case 'rehearsal':act({type:'toggleRehearsal'});break;
  }}
 
 function openHistory(){const h=(S.data.history||[]).slice().reverse();
@@ -1177,7 +1367,7 @@ function openAbout(){
  +'<h2 style="text-transform:none;letter-spacing:.08em;font-size:20px;color:#eef2ff">Projeta Louvor</h2>'
  +'<p style="color:#94a3c7;margin:4px 0 14px">Versão ${APP_VERSION} · ${APP_VERSION_DATE}</p>'
  +'<p style="line-height:1.55;margin:0 0 14px">Projeção de letras de música, avisos e contagem regressiva para o culto, com controle pelo celular e tela de retorno para o púlpito.</p>'
- +'<p style="color:#c7d2fe;line-height:1.55;margin:0">Feito para a Igreja Evangélica Holiness de Caraguatatuba,<br>por Leonardo Caetano dos Santos.</p>'
+ +'<p style="color:#c7d2fe;line-height:1.55;margin:0">Feito para as igrejas brasileiras,<br>por Leonardo Caetano dos Santos.</p>'
  +'<div class=row style="margin-top:18px"><button class=primary onclick="closeModal()">Fechar</button></div></div></div>';}
 function closeModal(){$('modal').innerHTML='';}
 async function quitProgram(){if(!confirm('Encerrar o Projeta Louvor? O telão e o controle param de responder.'))return;
@@ -1231,7 +1421,12 @@ canvas{position:fixed;inset:0}
 #stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6vh 8vw;text-align:center}
 #lines{white-space:pre-wrap;line-height:1.35;font-weight:600;max-width:100%}
 #stage img{max-width:92vw;max-height:86vh;border-radius:18px}
-.logo{width:min(540px,72vw)}.logo img{width:100%;border-radius:12%;display:block;box-shadow:0 18px 60px rgba(0,0,0,.55)}.church{margin-top:22px;font-size:clamp(18px,3vw,32px);color:#e2e8f0;letter-spacing:.04em}
+.logo{width:min(540px,72vw)}.logo img{width:100%;max-height:78vh;object-fit:contain;border-radius:12%;display:block;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+.cdwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vh;width:100%;height:100%}
+.cdwrap #count{font-size:clamp(56px,12vw,170px)}
+#cdNotice{max-width:92vw;text-align:center}
+#cdNotice img{max-height:44vh;max-width:92vw;border-radius:16px}
+#cdNotice .cdtext{font-size:clamp(26px,4.6vw,58px);font-weight:700;line-height:1.35;white-space:pre-wrap;text-shadow:0 3px 18px rgba(0,0,0,.85)}.church{margin-top:22px;font-size:clamp(18px,3vw,32px);color:#e2e8f0;letter-spacing:.04em}
 .brand{margin-top:18px;letter-spacing:.3em;font-size:clamp(20px,3.4vw,38px);font-weight:800}
 #count{font-size:clamp(70px,16vw,220px);font-weight:800;font-variant-numeric:tabular-nums}
 .sub{font-size:clamp(18px,3vw,34px);color:#e2e8f0}
@@ -1246,6 +1441,7 @@ canvas{position:fixed;inset:0}
 <div id="hint">Clique para tela cheia</div>
 <script>${COMMON_JS}
 let carouselIdx=0,carouselTimer=null,carouselKey='';
+let cdIdx=0,cdTimer=null,cdKey='';
 keepAwake();hideIdleCursor();
 document.body.addEventListener('click',()=>{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();$('hint').style.display='none';keepAwake();});
 addEventListener('resize',()=>{if(S)render();});
@@ -1258,8 +1454,9 @@ function particles(on){const cv=$('cv'),ctx=cv.getContext('2d');
   for(const p of ps){p.y-=p.s;if(p.y<-4){p.y=cv.height+4;p.x=Math.random()*cv.width;}ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();}
   requestAnimationFrame(loop);})();}
 function logoHtml(){const cl=S.data.settings.churchLogo;
+ const size=Math.max(40,Math.min(160,S.data.settings.churchLogoSize||120));
  const img=cl&&cl.file?'<img src="/fundos/'+encodeURIComponent(cl.file)+'" alt="'+esc(S.data.settings.church)+'">':'<img src="${LOGO_SRC}" alt="Projeta Louvor">';
- return '<div class="logo">'+img+'</div><div class="church">'+esc(S.data.settings.church)+'</div>';}
+ return '<div class="logo" style="width:min('+Math.round(540*size/100)+'px,'+Math.min(92,Math.round(72*size/100))+'vw)">'+img+'</div><div class="church">'+esc(S.data.settings.church)+'</div>';}
 function testHtml(){return '<div class="testgrid">'
  +'<div style="position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 79px,rgba(255,255,255,.35) 79px 80px),repeating-linear-gradient(90deg,transparent 0 79px,rgba(255,255,255,.35) 79px 80px)"></div>'
  +'<div class="frame43"></div>'
@@ -1297,15 +1494,47 @@ function applyBg(st,bgName,mode){
   $('bg').className='bg-'+name;particles(name==='particulas'&&!light);
  }
 }
+function showCdKeep(){const el=$('cdNotice');if(!el||el.innerHTML)return;
+ const st=S.data.settings;const selIds=st.carouselNoticeIds&&st.carouselNoticeIds.length?st.carouselNoticeIds:null;
+ const notices=selIds?S.data.notices.filter(n=>selIds.includes(n.id)):S.data.notices;
+ if(!notices.length)return;const n=notices[Math.max(0,cdIdx-1)%notices.length];
+ el.innerHTML=n.image?'<img src="'+n.image+'">':'<div class="cdtext">'+esc(caseText(n.text||n.title))+'</div>';}
+function songStyle(){const d=S.live.display;
+ if(d.mode==='slide'&&d.type==='song'){const song=S.data.songs.find(x=>x.id===d.id);
+  if(song&&song.style)return song.style;}
+ return {};}
 function render(){if(!S)return;const st=S.data.settings,d=S.live.display;
  document.body.className=st.lightMode?'noanim':'';
- const bgName=d.mode==='countdown'?(st.countdownBg||'gradiente'):(st.bg||'gradiente');
+ const bgName=d.mode==='countdown'?(st.countdownBg||'gradiente'):(songStyle().bg||st.bg||'gradiente');
  if(carouselTimer&&d.mode!=='carousel'){clearInterval(carouselTimer);carouselTimer=null;carouselKey='';}
+ if(cdTimer&&(d.mode!=='countdown'||!st.countdownNotices)){clearInterval(cdTimer);cdTimer=null;cdKey='';}
  if(d.mode==='test'){$('stage').innerHTML=testHtml();particles(false);return;}
  if(d.mode==='black'){$('stage').innerHTML='';curBgKey='';$('bg').style.opacity='0';$('bgMedia').style.opacity='0';$('bgDim').style.opacity='0';particles(false);return;}
  $('bg').style.opacity='1';applyBg(st,bgName,d.mode);
+ if(S.live.rehearsal&&d.mode!=='black'&&d.mode!=='test'){
+  // Ensaio: congregacao ve so a tela de espera, com aviso discreto.
+  $('bg').style.opacity='1';applyBg(st,st.bg||'gradiente','logo');
+  $('stage').innerHTML=logoHtml()+'<div style="margin-top:18px;color:#c084fc;font-weight:800;letter-spacing:.2em;font-size:clamp(14px,2vw,22px)">ENSAIO</div>';
+  return;}
  if(d.mode==='logo'){$('stage').innerHTML=logoHtml();return;}
- if(d.mode==='countdown'){$('stage').innerHTML='<div class="sub">'+esc(st.countdownText||'O culto começa em')+'</div><div id="count" style="color:'+(st.countdownColor||'#ffffff')+'">--:--</div><div class="church">'+esc(st.church)+'</div>';tick();return;}
+ if(d.mode==='countdown'){
+  const selIds=st.carouselNoticeIds&&st.carouselNoticeIds.length?st.carouselNoticeIds:null;
+  const notices=st.countdownNotices?(selIds?S.data.notices.filter(n=>selIds.includes(n.id)):S.data.notices):[];
+  if(notices.length){
+   $('stage').innerHTML='<div class="cdwrap"><div class="sub">'+esc(st.countdownText||'O culto começa em')+'</div><div id="count" style="color:'+(st.countdownColor||'#ffffff')+'">--:--</div><div id="cdNotice"></div><div class="church">'+esc(st.church)+'</div></div>';
+   const secs=Math.max(2,st.carouselSeconds||6);
+   const key=secs+'|'+(selIds?selIds.join(','):'todos')+'|'+notices.length;
+   const showCd=()=>{const el=$('cdNotice');if(!el)return;
+    const cur=selIds?S.data.notices.filter(n=>selIds.includes(n.id)):S.data.notices;
+    if(!cur.length){el.innerHTML='';return;}
+    const n=cur[cdIdx%cur.length];cdIdx++;
+    el.innerHTML=n.image?'<img src="'+n.image+'">':'<div class="cdtext">'+esc(caseText(n.text||n.title))+'</div>';};
+   if(cdKey!==key){cdKey=key;if(cdTimer)clearInterval(cdTimer);showCd();cdTimer=setInterval(showCd,secs*1000);}
+   else showCdKeep();
+  }else{
+   $('stage').innerHTML='<div class="sub">'+esc(st.countdownText||'O culto começa em')+'</div><div id="count" style="color:'+(st.countdownColor||'#ffffff')+'">--:--</div><div class="church">'+esc(st.church)+'</div>';
+  }
+  tick();return;}
  if(d.mode==='carousel'){
   const selIds=st.carouselNoticeIds&&st.carouselNoticeIds.length?st.carouselNoticeIds:null;
   const list=()=>selIds?S.data.notices.filter(n=>selIds.includes(n.id)):S.data.notices;
@@ -1320,13 +1549,14 @@ function render(){if(!S)return;const st=S.data.settings,d=S.live.display;
  $('stage').innerHTML=(d.image?'<img src="'+d.image+'">':'')+(d.lines?'<div id="lines">'+esc(caseText(d.lines))+'</div>':'')+(d.ref?'<div id="ref">'+esc(d.ref)+'</div>':'');
  applyFont();}
 function applyFont(){const st=S.data.settings,el=$('lines');if(!el)return;
- el.style.fontFamily=st.font;el.style.color=st.color;
- el.style.textAlign=st.align;el.style.textShadow=st.shadow?'0 3px 18px rgba(0,0,0,.85)':'none';
- el.style.width=st.align==='justify'?'100%':'auto';
- $('stage').style.alignItems=st.align==='left'?'flex-start':st.align==='right'?'flex-end':'center';
+ const ss=songStyle();const align=ss.align||st.align;
+ el.style.fontFamily=ss.font||st.font;el.style.color=ss.color||st.color;
+ el.style.textAlign=align;el.style.textShadow=st.shadow?'0 3px 18px rgba(0,0,0,.85)':'none';
+ el.style.width=align==='justify'?'100%':'auto';
+ $('stage').style.alignItems=align==='left'?'flex-start':align==='right'?'flex-end':'center';
  // Fonte encolhe pra caber em qualquer tela (projetor quadrado 4:3 ou 16:9):
  // o tamanho escolhido e o teto; so diminui se nao couber.
- let size=st.fontSize;el.style.fontSize=size+'px';
+ let size=songStyle().fontSize||st.fontSize;el.style.fontSize=size+'px';
  const stage=$('stage'),ref=$('ref');
  const availH=stage.clientHeight-(ref?ref.offsetHeight+30:0);
  while(size>18&&(el.scrollHeight>availH||el.scrollWidth>stage.clientWidth*0.92)){size-=2;el.style.fontSize=size+'px';}}
@@ -1370,11 +1600,12 @@ button{touch-action:manipulation}
  <button id="panelBtn-avisos" onclick="showPanel('avisos')">📣 Avisos</button>
  <button id="panelBtn-recado" onclick="showPanel('recado')">✉ Recado</button>
 </div>
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span style="color:#94a3c7;font-size:13px">Tema deste celular:</span><select id="themeSel" style="flex:1;padding:8px" onchange="setTheme(this.value)"><option value="system">Seguir o celular</option><option value="dark">Escuro</option><option value="light">Claro</option></select></div>
+<div id="rehearsalBanner" style="display:none;margin-bottom:12px;background:#3b0764;border:1px solid #a855f7;border-radius:12px;padding:12px 14px;font-weight:700">🎭 MODO ENSAIO LIGADO — a congregação vê só a tela de espera. <button class="iconbtn" onclick="act({type:'toggleRehearsal'})">Sair do ensaio</button></div>
 <div id="panel-operador">
  <div id="operatorHome">
- <div class="preview"><small>No ar <span id="frozen"></span></small><div id="onair"></div></div>
- <div class="btns"><button class="big" onclick="act({type:'prev'})">◀ Anterior</button><button class="big primary" onclick="act({type:'next'})">Próximo ▶</button></div>
- <div class="preview"><small>A seguir</small><div id="next"></div></div>
+ <h2>Ordem do culto — toque para projetar</h2><div id="service"></div>
+ <div style="color:#94a3c7;font-size:13px;margin-top:6px">Dois toques numa música abrem a página dela com todos os slides, pra voltar ou pular pra qualquer parte.</div>
  <div class="iconrow">
   <button onclick="act({type:'black'})" title="Tela preta">⬛<small>Preta</small></button>
   <button onclick="act({type:'logo'})" title="Logo da igreja">⛪<small>Logo</small></button>
@@ -1382,15 +1613,14 @@ button{touch-action:manipulation}
   <button onclick="act({type:'panic'})" title="Pânico: logo da igreja na hora">🚨<small>Pânico</small></button>
   <button onclick="act({type:'carousel'})" title="Avisos em carrossel">📣<small>Avisos</small></button>
  </div>
+ <div class="btns"><button class="big" onclick="openQuickTextPhone()">⚡ Texto rápido</button><button class="big" onclick="act({type:'undo'})">↩ Desfazer</button><button class="big" id="rehearsalBtn" onclick="act({type:'toggleRehearsal'})">🎭 Ensaio</button></div>
+ <div id="quickBox" style="display:none;margin-bottom:14px"><textarea id="quickTextInput" rows="3" placeholder="Aviso de última hora — escreve e projeta, sem entrar na ordem"></textarea><div class="btns"><button class="big primary" onclick="sendQuickTextPhone()">Projetar agora</button><button class="big" onclick="document.getElementById('quickBox').style.display='none'">Cancelar</button></div></div>
  <div class="btns"><button class="big" id="leanReturn" style="display:none" onclick="act({type:'returnToService'})">↩ Voltar pra ordem</button></div>
  <div id="leanSections" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
- <h2>Ordem do culto — toque para projetar</h2><div id="service"></div>
- <div style="color:#94a3c7;font-size:13px;margin-top:6px">Dois toques numa música abrem a página dela com todos os slides, pra voltar ou pular pra qualquer parte.</div>
  </div>
  <div id="songPage" style="display:none">
   <div class="songhead"><button onclick="closeSongPage()" style="padding:12px 16px;font-weight:700">◀ Voltar</button><h2 id="songPageTitle"></h2></div>
   <div style="color:#94a3c7;font-size:13px">Toque num slide pra projetar ele na hora. Voltar mantém a música no telão.</div>
-  <div class="preview" style="margin-top:10px"><small>No ar <span id="frozen2"></span></small><div id="onair2"></div></div>
   <div class="btns"><button class="big" onclick="act({type:'prev'})">◀ Anterior</button><button class="big primary" onclick="act({type:'next'})">Próximo ▶</button></div>
   <div class="iconrow">
   <button onclick="act({type:'black'})" title="Tela preta">⬛<small>Preta</small></button>
@@ -1457,6 +1687,7 @@ button{touch-action:manipulation}
  </section>
 </div>
 <script>${COMMON_JS}
+${THEME_JS}
 ${BIBLE_JS}
 let curPanel='operador';
 let songPage=null, songPageIdx=-2;
@@ -1478,8 +1709,6 @@ function renderSongPage(){
  if(!it){songPage=null;home.style.display='';page.style.display='none';return;}
  home.style.display='none';page.style.display='';
  $('songPageTitle').textContent='♪ '+it.title;
- $('onair2').textContent=displayText(S.live.display);
- $('frozen2').textContent=S.live.frozen?'· CONGELADO':'';
  const cur=S.live.display;
  const liveIdx=(cur.mode==='slide'&&cur.type==='song'&&cur.id===songPage.id)?cur.index:-1;
  $('songThumbs').innerHTML=it.slides.map((sl,i)=>
@@ -1573,14 +1802,16 @@ async function saveNoticePhone(projectAfter){
  $('nTitle').value='';$('nText').value='';
  if(projectAfter){showPanel('operador');act({type:'project',uid:'',itemType:'notice',id:notice.id,index:0});}
  else{renderNoticesPhone();alert('Aviso salvo.');}}
+function openQuickTextPhone(){const b=$('quickBox');b.style.display='';$('quickTextInput').focus();}
+function sendQuickTextPhone(){const t=$('quickTextInput').value.trim();if(!t)return;
+ $('quickTextInput').value='';$('quickBox').style.display='none';act({type:'quickText',text:t});}
 function sendStagePhone(){const t=$('stageInput').value.trim();if(!t)return;
  act({type:'stageMessage',text:t});$('stageInput').value='';}
 function render(){if(!S)return;
  $('church').textContent=S.data.settings.church;
- $('onair').textContent=displayText(S.live.display);
- $('frozen').textContent=S.live.frozen?'· CONGELADO':'';
- const nx=nextInfo();$('next').textContent=nx?(nx.title+'\\n'+nx.lines):'—';
  $('leanReturn').style.display=S.live.returnPos?'':'none';
+ $('rehearsalBanner').style.display=S.live.rehearsal?'block':'none';
+ $('rehearsalBtn').textContent=S.live.rehearsal?'🎭 Sair do ensaio':'🎭 Ensaio';
  const sn=$('stageNow');if(sn)sn.textContent=S.live.stageMessage?('No retorno agora: '+S.live.stageMessage):'';
  const cur=S.live.display;
  let secHtml='';
@@ -1590,7 +1821,8 @@ function render(){if(!S)return;
  $('leanSections').innerHTML=secHtml;
  $('service').innerHTML=S.data.service.map((it,i)=>{const x=slidesOf(it.type,it.id);if(!x)return'';
   const live=S.live.display.mode==='slide'&&S.live.display.type===it.type&&S.live.display.id===it.id;
-  return '<div class="item'+(live?' live':'')+'" onclick="serviceTap(\\''+it.uid+'\\',\\''+it.type+'\\',\\''+it.id+'\\')"><b>'+(i+1)+'. '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+(live?'<span class=badge>NO AR</span>':'')+'</b></div>';}).join('');
+  return '<div class="item'+(live?' live':'')+'" onclick="serviceTap(\\''+it.uid+'\\',\\''+it.type+'\\',\\''+it.id+'\\')"><b>'+(i+1)+'. '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+(live?'<span class=badge>NO AR</span>':'')+(it.durationMin?' <small style="color:#94a3c7">· '+it.durationMin+' min</small>':'')+'</b>'
+  +(it.note?'<div style="color:#fbbf24;font-size:13px;margin-top:2px">📝 '+esc(it.note)+'</div>':'')+'</div>';}).join('');
  renderSongPage();
  if(curPanel==='biblia')renderBible();
  if(curPanel==='avisos')renderNoticesPhone();}
@@ -1608,7 +1840,9 @@ document.addEventListener('keydown',e=>{
   panic:()=>act({type:'panic'}),bible:()=>showPanel('biblia'),
   songs:()=>showPanel('operador'),notices:()=>showPanel('avisos'),
   return:()=>act({type:'returnToService'}),stage:()=>showPanel('recado'),
-  online:()=>showPanel('musica'),newSong:()=>showPanel('musica')};
+  online:()=>showPanel('musica'),newSong:()=>showPanel('musica'),
+   quickText:()=>{showPanel('operador');openQuickTextPhone();},undo:()=>act({type:'undo'}),
+   rehearsal:()=>act({type:'toggleRehearsal'})};
  if(map[id]){e.preventDefault();map[id]();}});
 checkPin();
 connect(render,'controle');
@@ -1665,6 +1899,7 @@ const TRANSMISSAO = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-
 <div id="lower"><div id="box"></div></div>
 <script>${COMMON_JS}
 let carIdx=0,carTimer=null,carKey='';
+let verseIdx=0,verseTimer=null,verseKey='';
 function fmtCount(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;if(h>0)return h+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');if(m>0)return m+':'+String(sec).padStart(2,'0');return String(sec);}
 function boxStyle(st){const t=st.transmission||{};
  const bg=t.bgOn?hexA(t.bgColor||'#000000',0.55):'transparent';
@@ -1677,7 +1912,9 @@ function show(html,st){const b=$('box');b.style.cssText=boxStyle(st);b.innerHTML
   while(size>16&&(el.scrollWidth>innerWidth*0.88||el.scrollHeight>innerHeight*0.5)){size-=2;b.style.fontSize=size+'px';}}}
 function render(){if(!S)return;const st=S.data.settings,d=S.live.display;
  if(carTimer&&d.mode!=='carousel'){clearInterval(carTimer);carTimer=null;carKey='';}
- if(d.mode==='black'||d.mode==='logo'||d.mode==='test'){show('',st);return;}
+ const multiVerse=d.type==='bible'&&d.lines&&d.lines.split('\\n\\n').length>1;
+ if(verseTimer&&!multiVerse){clearInterval(verseTimer);verseTimer=null;verseKey='';}
+ if(S.live.rehearsal||d.mode==='black'||d.mode==='logo'||d.mode==='test'){show('',st);return;}
  if(d.mode==='countdown'){const ms=S.live.countdownEnd-Date.now();
   show('<div id="lines">'+esc(st.countdownText||'O culto começa em')+'</div><div id="count">'+(ms>0?fmtCount(Math.ceil(ms/1000)):'0')+'</div>',st);return;}
  if(d.mode==='carousel'){
@@ -1689,7 +1926,17 @@ function render(){if(!S)return;const st=S.data.settings,d=S.live.display;
    const n=ns[carIdx%ns.length];carIdx++;show('<div id="lines">'+esc(n.text||n.title)+'</div>',st);};
   if(carKey!==key){carKey=key;if(carTimer)clearInterval(carTimer);step();carTimer=setInterval(step,secs*1000);}
   return;}
- if(d.lines){show('<div id="lines">'+esc(d.lines)+'</div>'+(d.ref?'<div id="ref" style="font-size:.62em">'+esc(d.ref)+'</div>':''),st);return;}
+ if(d.lines){
+  // Varios versiculos: um por vez na faixa, trocando sozinho a cada 5s.
+  // O telao continua com todos fixos; aqui a letra fica legivel.
+  if(multiVerse){
+   const verses=d.lines.split('\\n\\n');
+   const key=(d.ref||'')+'|'+verses.length+'|'+d.lines.length;
+   const showVerse=()=>{const v=verses[verseIdx%verses.length];verseIdx++;
+    show('<div id="lines">'+esc(v)+'</div>'+(d.ref?'<div id="ref" style="font-size:.62em">'+esc(d.ref)+'</div>':''),st);};
+   if(verseKey!==key){verseKey=key;verseIdx=0;if(verseTimer)clearInterval(verseTimer);showVerse();verseTimer=setInterval(showVerse,5000);}
+   return;}
+  show('<div id="lines">'+esc(d.lines)+'</div>'+(d.ref?'<div id="ref" style="font-size:.62em">'+esc(d.ref)+'</div>':''),st);return;}
  show('',st);}
 setInterval(()=>{if(S&&S.live.display.mode==='countdown')render();},500);
 connect(render,'transmissao');
@@ -1729,6 +1976,12 @@ function makeServer() {
       const pinQ = data.settings.controlPin ? `?pin=${encodeURIComponent(data.settings.controlPin)}` : "";
       return json({
         ips, port: PORT, resumed, bible: bible ? { name: bible.name, books: bible.books.length } : null,
+        connections: live.connections,
+        missingMedia: (() => { const out: string[] = []; const st = data.settings;
+          const chk = (f: any, label: string) => { if (f && f.file && !existsSync(join(bgDir, f.file))) out.push(label); };
+          chk(st.customBg, "fundo da letra"); chk(st.countdownCustomBg, "fundo da contagem"); chk(st.churchLogo, "logo da igreja");
+          for (const n of data.notices) if (n.image && n.image.startsWith("/fundos/") && !existsSync(join(bgDir, n.image.slice(8)))) out.push("imagem do aviso " + n.title);
+          return out; })(),
         pinRequired: !!data.settings.controlPin, pinValid: pinOk(req, server),
         controlUrl: `http://${localIP()}:${PORT}/controle${pinQ}`,
         stageUrl: `http://${localIP()}:${PORT}/retorno`,

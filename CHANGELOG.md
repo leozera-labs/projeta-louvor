@@ -1,5 +1,22 @@
 # Atualizações
 
+## 0.5.0-beta — 02/01/2027
+Primeira versão beta: saiu do alpha depois de rodar em culto de verdade.
+- Celular enxuto: ordem do culto logo no começo, sem prévias No ar/A seguir nem Anterior/Próximo na tela principal; página da música sem a prévia No ar, mantendo Anterior/Próximo e os slides em verde
+- Tema do operador escuro, claro ou seguindo o sistema, por aparelho; o telão permanece como configurado
+- Cronômetro com avisos rodando junto (opcional, com interruptor); destino ao zerar continua configurável
+- Tamanho regulável do logo da igreja no telão
+- Bíblia mantém a posição da lista ao projetar e ao reconectar
+- Transmissão (OBS): vários versículos trocam sozinhos, um por vez a cada 5 segundos
+- Texto rápido (tecla T), desfazer última projeção (tecla Z) e modo ensaio sem a congregação ver
+- Duração estimada por item da ordem com total acumulado e notas da equipe nunca projetadas
+- Lista de conferência antes do culto (o que falta resolver, sem bloquear)
+- Importação de músicas do Holyrics/OpenLyrics, texto ou JSON, sem apagar a biblioteca e ignorando duplicadas
+- Estilo por música (fundo, alinhamento, cor, tamanho) herdando o estilo geral
+- Culto de exemplo montado na instalação nova; dados de quem já usa não mudam
+- Prévias No ar/A seguir do computador com proporção fixa, sem achatar
+- Sobre: feito para as igrejas brasileiras, por Leonardo Caetano dos Santos
+
 ## 0.4.0-alpha — 27/12/2026
 - Página da música no celular: todos os slides em miniatura clicável, pra voltar ou pular de parte na hora (louvor não é linear)
 - Botões Voltar (mantém a música no telão) e Encerrar música (abre o logo da igreja)

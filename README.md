@@ -12,10 +12,15 @@ Produto da **Leozera Labs**, nascido na Igreja Evangélica Holiness de Caraguata
 - **Operador no celular**: configura tudo no notebook antes, opera só pelo celular durante o culto
 - **Bíblia ao vivo** fora da ordem do culto: digita a referência (`João 3:16`), aperta Enter e projeta; busca por trecho do texto
 - **Avisos** em carrossel, com imagem subida direto da galeria/WhatsApp pelo celular
-- **Contagem regressiva** pro início do culto, com destino ao zerar: primeira música, logo da igreja ou carrossel de avisos
+- **Contagem regressiva** pro início do culto, com destino ao zerar e opção de avisos rodando junto do relógio
 - **Recado pro púlpito** que aparece só no retorno, nunca no telão
 - **Saída pra transmissão (OBS)**: faixa inferior transparente sincronizada com o telão
 - **Busca de música online** e cadastro manual, biblioteca reutilizável e ordem do culto
+- **Texto rápido** (tecla T) pra aviso de última hora, **desfazer** a última projeção (tecla Z) e **modo ensaio** sem a congregação ver
+- **Ordem do culto** com duração estimada, total acumulado e notas só para a equipe, nunca projetadas
+- **Importação** de músicas do Holyrics/OpenLyrics, texto ou JSON, sem apagar a biblioteca e ignorando duplicadas
+- **Estilo por música** (fundo, alinhamento, cor, tamanho) herdando o estilo geral
+- **Tema do operador** escuro, claro ou seguindo o sistema, por aparelho — o telão nunca muda com o tema
 - **Atalhos de teclado configuráveis**, tela preta, logo, congelar e botão de pânico
 - Funciona **offline**, em Windows e Linux, inclusive em notebook simples e projetor quadrado (4:3)
 
@@ -36,7 +41,7 @@ Os dados ficam ao lado do programa: `projeta-louvor-dados.json` (músicas, ordem
 - `codigo-fonte/app.ts` — programa completo
 - `docs/prints/` — capturas de todas as telas
 
-Versão atual: **0.4.0-alpha**. Ainda é alpha: está em teste real nos cultos. O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+Versão atual: **0.5.0-beta**. Saiu do alpha depois de rodar em culto de verdade; agora é testar com mais igrejas usando. O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 
 ## Licença
 
