@@ -11,7 +11,7 @@ let PORT = Number(process.env.PORT || 4780); // pode subir se a porta estiver oc
 // Versao gerenciada pelo Jarvis a pedido do Leozera (27/12/2026): alpha,
 // cada leva de correcao sobe o patch (0.1.1-alpha), funcao nova relevante
 // sobe o minor (0.2.0-alpha). O "Sobre" do operador mostra esta versao.
-const APP_VERSION = "0.5.0-beta";
+const APP_VERSION = "0.5.1-beta";
 const APP_VERSION_DATE = "02/01/2027";
 const exeName = basename(process.execPath).toLowerCase();
 const baseDir = exeName.includes("projeta") ? dirname(process.execPath) : process.cwd();
@@ -43,10 +43,10 @@ function seed() {
   return {
     songs: [s1, s2], notices: [n1, n2, n3], history: [],
     service: [
-      { uid: uid(), type: "notice", id: n1.id, durationMin: 2, note: "Exemplo: apague e monte a ordem do seu culto" },
-      { uid: uid(), type: "song", id: s1.id, durationMin: 5, note: "" },
-      { uid: uid(), type: "notice", id: n3.id, durationMin: 1, note: "" },
-      { uid: uid(), type: "song", id: s2.id, durationMin: 5, note: "" },
+      { uid: uid(), type: "notice", id: n1.id },
+      { uid: uid(), type: "song", id: s1.id },
+      { uid: uid(), type: "notice", id: n3.id },
+      { uid: uid(), type: "song", id: s2.id },
     ],
     savedServices: [],
     settings: { countdownTime: "19:00", countdownText: "O culto começa em", countdownBg: "gradiente", countdownColor: "#ffffff", church: "Igreja Evangélica Holiness de Caraguatatuba", bg: "gradiente", font: "Segoe UI, Arial, sans-serif", fontSize: 64, color: "#ffffff", align: "center", textCase: "original", countdownEndAction: "first", shadow: true, customBg: { kind: "", name: "", file: "" }, bgDim: 35, countdownCustomBg: { kind: "", name: "", file: "" }, countdownBgDim: 35, churchLogo: { kind: "", name: "", file: "" }, titleSlide: false, lightMode: false, controlPin: "", carouselSeconds: 6, carouselNoticeIds: [], transmission: { color: "#ffffff", bgOn: true, bgColor: "#000000", font: "Segoe UI, Arial, sans-serif", fontSize: 44 } },
@@ -197,39 +197,21 @@ function basePos() {
   return { uid: d.uid || null, type: d.type, id: d.id, index: d.index || 0, edge: d.edge || null };
 }
 function step(dir: number) {
-  // Durante a contagem, Proximo entra no primeiro item (igual ao fim da contagem).
+  // 0.5.1-beta: Anterior/Proximo presos a musica/item aberto. Andam so nos
+  // slides dele e param no primeiro/ultimo; apertar a mais nunca pula para
+  // outro item da ordem nem cai no logo.
   if (live.display.mode === "countdown" && !live.pending) {
     if (dir > 0 && data.service.length) { const it = data.service[0]; project(it.uid, it.type, it.id, 0); }
     return;
   }
   const pos = basePos();
-  if (pos && (pos.type === "bible" || pos.type === "quick")) return; // versiculo/texto rapido ao vivo: nao pula pra ordem
-  if (!pos) {
-    if (!data.service.length) return;
-    const it = dir > 0 ? data.service[0] : data.service[data.service.length - 1];
-    const slides = itemSlides(it.type, it.id);
-    project(it.uid, it.type, it.id, dir > 0 ? 0 : (slides ? slides.slides.length - 1 : 0));
-    return;
-  }
-  // Logo depois do fim / antes do comeco: voltar retorna ao slide da ponta,
-  // avancar de novo nao reinicia a ordem.
-  if (pos.edge === "after") { if (dir < 0) project(pos.uid, pos.type, pos.id, pos.index); return; }
-  if (pos.edge === "before") { if (dir > 0) project(pos.uid, pos.type, pos.id, pos.index); return; }
+  if (!pos) return;
+  if (pos.type === "bible" || pos.type === "quick") return;
   const it = itemSlides(pos.type, pos.id);
   if (!it) { live.pos = null; return; }
   const ni = pos.index + dir;
-  if (ni >= 0 && ni < it.slides.length) { project(pos.uid, pos.type, pos.id, ni); return; }
-  const si = pos.uid ? data.service.findIndex((x: any) => x.uid === pos.uid) : -1;
-  if (si < 0) return; // item fora da ordem: fica na ponta, nao pula pra outro item
-  const nsi = si + dir;
-  if (nsi < 0 || nsi >= data.service.length) {
-    live.pos = { ...pos, edge: dir > 0 ? "after" : "before" };
-    setDisplay({ mode: "logo" });
-    return;
-  }
-  const nit = data.service[nsi];
-  const ns = itemSlides(nit.type, nit.id);
-  project(nit.uid, nit.type, nit.id, dir > 0 ? 0 : (ns ? ns.slides.length - 1 : 0));
+  if (ni < 0 || ni >= it.slides.length) return; // ponta da musica: fica onde esta
+  project(pos.uid, pos.type, pos.id, ni);
 }
 // ---------- Biblia (arquivo Zefania XML importado pelo usuario) ----------
 let bible: any = null; // { name, books: [{name, abbr, chapters: [[versiculos]]}] }
@@ -442,6 +424,35 @@ body.light [style*="color:#c7d2fe"]{color:#3730a3!important}
 body.light [style*="color:#fbbf24"]{color:#b45309!important}
 body.light [style*="border-top:1px solid #26355e"]{border-top-color:#cbd5e1!important}
 body.light [style*="border:1px solid #26355e"]{border-color:#cbd5e1!important}
+/* 0.5.1-beta: varredura de contraste do tema claro. O botao primary perdia o
+   fundo em degrade para o body.light button (branco) e ficava branco no branco. */
+body.light button.primary,body.light .tab.on,body.light .panels button.on{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border-color:transparent}
+body.light button.primary:hover{background:linear-gradient(135deg,#1d4ed8,#6d28d9)}
+body.light .chips button.on{background:#e0e7ff;color:#1e1b4b;border-color:#f59e0b}
+body.light .tab,body.light .panels button{color:#475569}
+body.light .preview{background:#05070f;color:#eef2ff;border-color:#334155}
+body.light .preview small{color:#94a3c7}
+body.light .preview.nextpv{color:#cbd5e1}
+body.light input::placeholder,body.light textarea::placeholder{color:#64748b;opacity:1}
+body.light select option{background:#fff;color:#0f172a}
+body.light input[type="color"]{background:#fff}
+body.light .lrclibbox{background:rgba(124,58,237,.07);color:#0f172a}
+body.light #undoToast{background:#fff;color:#0f172a;box-shadow:0 10px 30px rgba(15,23,42,.25)}
+body.light #rehearsalBanner,body.light #resumeBanner{color:#fff}
+body.light #rehearsalBanner button,body.light #resumeBanner button{background:#fff;color:#0f172a}
+body.light [style*="background:#3b2f0b"],body.light [style*="background:#052e16"]{color:#0f172a!important}
+body.light [style*="background:#3b2f0b"]{background:#fef3c7!important}
+body.light [style*="background:#052e16"]{background:#dcfce7!important}
+body.light [style*="color:#eef2ff"]{color:#0f172a!important}
+body.light [style*="color:#f87171"]{color:#b91c1c!important}
+body.light .verse.sel{background:#fef3c7;border-color:#f59e0b;color:#0f172a}
+body.light .thumb.live{background:#dcfce7;color:#0f172a}
+body.light .librow.sel{background:#fef3c7;color:#0f172a}
+body.light a{color:#1d4ed8}
+body.light .menu summary{background:#fff;color:#0f172a;border-color:#cbd5e1}
+body.light .menulist{background:#fff;border-color:#cbd5e1;box-shadow:0 14px 34px rgba(15,23,42,.22)}
+body.light .boxhead{color:#3730a3}
+body.light .draghandle{color:#64748b}
 `;
 
 const COMMON_JS = `
@@ -520,8 +531,7 @@ if(d.edge==='after')return{title:'Fim',lines:'(logo)'};
 if(d.edge==='before'){const it0=slidesOf(d.type,d.id);return it0?{title:it0.title,lines:it0.slides[d.index].lines}:null;}
 let si=d.uid?S.data.service.findIndex(x=>x.uid===d.uid):-1;
 const it=slidesOf(d.type,d.id);if(it&&d.index+1<it.slides.length)return{title:it.title,lines:it.slides[d.index+1].lines};
-if(si>=0&&si+1<S.data.service.length){const n=S.data.service[si+1];const ni=slidesOf(n.type,n.id);if(ni)return{title:ni.title,lines:ni.slides[0].lines};}
-return{title:'Fim',lines:'(logo)'};}
+ return{title:'Fim da música',lines:'(Anterior/Próximo param aqui)'};}
 function keepAwake(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake();});
 function hideIdleCursor(){let t;const show=()=>{document.body.style.cursor='';clearTimeout(t);t=setTimeout(()=>{document.body.style.cursor='none';},3000);};
@@ -697,7 +707,28 @@ const OPERATOR = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 header{display:flex;align-items:center;gap:14px;padding:8px 16px;background:#0e1630;border-bottom:1px solid #26355e}
 header .logo{height:66px;flex:0}header .logo img{height:100%;width:auto;border-radius:12px;display:block}
 header h1{font-size:21px;margin:0;letter-spacing:.14em;font-weight:800}
-main{display:grid;grid-template-columns:280px 1fr 300px;gap:12px;padding:12px 16px;align-items:start}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:12px 16px;align-items:flex-start}
+.box{resize:both;overflow:auto;min-width:240px;min-height:120px;max-width:100%}
+.box[data-box="biblioteca"]{width:300px;height:calc(100vh - 118px)}
+.box[data-box="previas"]{width:540px}
+.box[data-box="slides"]{width:430px;height:calc(100vh - 118px)}
+.box[data-box="ordem"]{width:350px;max-height:calc(100vh - 118px)}
+.box[data-box="salvas"]{width:350px}
+.box[data-box="contagem"],.box[data-box="recado"]{width:320px}
+.boxhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.boxhead h2{margin:0;flex:1}
+.draghandle{cursor:grab;color:#94a3c7;font-size:17px;padding:2px 6px;user-select:none;touch-action:none}
+.box.dragging{opacity:.55;outline:2px dashed #f59e0b}
+.menu{position:relative}
+.menu summary{list-style:none;cursor:pointer;background:#1e2a4a;color:#fff;border:1px solid #33477a;border-radius:10px;padding:9px 14px;font-size:15px}
+.menu summary::-webkit-details-marker{display:none}
+.menulist{position:absolute;right:0;top:calc(100% + 6px);z-index:70;background:#0e1630;border:1px solid #33477a;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:240px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.menulist button{text-align:left;white-space:nowrap}
+.svcrow{display:flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid #26355e;border-radius:10px;margin-bottom:6px;cursor:pointer;background:#111a33}
+.svcrow.sel{border-color:#f59e0b;background:#1a2447}.svcrow.live{outline:2px solid #22c55e}
+.svcrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+body.light .svcrow{background:#fff;border-color:#cbd5e1;color:#0f172a}
+body.light .svcrow.sel{background:#fef3c7}
 section{background:#0e1630;border:1px solid #26355e;border-radius:16px;padding:12px}
 .col{max-height:calc(100vh - 110px);overflow:auto}
 .previews{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin-bottom:10px}
@@ -722,18 +753,40 @@ body.cult .config-only{display:none!important}
 .qrbox{margin-top:12px;text-align:center}
 .tabs{display:flex;gap:6px;margin-bottom:10px}.tab{flex:1;padding:9px 4px;font-weight:700;color:#94a3c7}
 .tab.on{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border-color:transparent}
-@media(max-width:1000px){main{grid-template-columns:1fr;padding:10px}.col{max-height:none}
+@media(max-width:1000px){main{padding:10px}.box{width:100%!important;height:auto!important;max-height:none!important;resize:none}.col{max-height:none}
 header{flex-wrap:wrap;padding:8px 10px}header .logo{height:48px}
 header .hbtns{margin-left:0!important;flex-wrap:wrap}
 .previews{grid-template-columns:1fr 1fr}.btnrow button{flex:1 1 30%;padding:13px 4px}
 .librow .nm{white-space:normal}.slidecard{font-size:17px}button{touch-action:manipulation}}
 </style></head><body>
 <header><div class="logo">${LOGO_IMG}</div><div id="church" style="color:#c7d2fe;font-size:16px;font-weight:600"></div>
-<div class="hbtns" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="config-only" onclick="openHistory()">🕘 Histórico</button><button class="config-only" onclick="openAppearance()">🎨 Aparência</button><button class="config-only" onclick="openTransmission()">📺 Transmissão</button><button class="config-only" onclick="openSettings()">⚙ Ajustes</button><button class="config-only" onclick="openShortcuts()">⌨ Atalhos</button><button class="config-only" onclick="openCountdown()">⏱ Contagem</button><button class="config-only" onclick="openPreService()">🧪 Testar telão</button><button onclick="window.open('/telao','_blank')">Abrir telão</button><button class="config-only" onclick="window.open('/controle','_blank')">Controle</button><button id="cultBtn" onclick="toggleCult()">🔒 Modo culto</button><button class="config-only" onclick="openAbout()">ℹ Sobre</button><button onclick="quitProgram()" title="Fecha o programa (sem deixar janela aberta)">⏻ Encerrar</button></div></header>
+<div class="hbtns" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start">
+<details class="menu config-only"><summary>🎚 Culto ▾</summary><div class="menulist">
+<button onclick="closeMenus();openHistory()">🕘 Histórico de músicas projetadas</button>
+<button onclick="closeMenus();openPreService()">🧪 Conferência antes do culto</button>
+<button onclick="closeMenus();act({type:'toggleRehearsal'})">🎭 Modo ensaio (liga/desliga)</button>
+<button onclick="closeMenus();openCountdown()">⏱ Contagem regressiva</button></div></details>
+<details class="menu config-only"><summary>🎨 Aparência ▾</summary><div class="menulist">
+<button onclick="closeMenus();openAppearance()">🎨 Fundo, fonte, alinhamento e logo do telão</button></div></details>
+<details class="menu config-only"><summary>📡 Conexão ▾</summary><div class="menulist">
+<button onclick="closeMenus();openConnection()">📱 QR codes: celular e retorno do púlpito</button>
+<button onclick="closeMenus();openTransmission()">📺 Transmissão (OBS)</button>
+<button onclick="closeMenus();window.open('/retorno','_blank')">🖥 Abrir tela de retorno</button>
+<button onclick="closeMenus();window.open('/controle','_blank')">📱 Abrir controle do celular</button></div></details>
+<details class="menu config-only"><summary>⚙ Ajustes ▾</summary><div class="menulist">
+<button onclick="closeMenus();openSettings()">⚙ PIN, tema, nome da igreja e backup</button>
+<button onclick="closeMenus();openShortcuts()">⌨ Atalhos de teclado</button>
+<button onclick="closeMenus();resetLayout()">🧩 Restaurar arranjo das caixas</button></div></details>
+<button class="config-only" onclick="openPreService()">🧪 Testar telão</button>
+<button onclick="window.open('/telao','_blank')">Abrir telão</button>
+<button class="config-only" onclick="window.open('/controle','_blank')">Controle</button>
+<button id="cultBtn" onclick="toggleCult()">🔒 Modo culto</button>
+<button class="config-only" onclick="openAbout()">ℹ Sobre</button>
+<button onclick="quitProgram()" title="Fecha o programa (sem deixar janela aberta)">⏻ Encerrar</button></div></header>
 <div id="rehearsalBanner" style="display:none;margin:10px 16px 0;background:#3b0764;border:1px solid #a855f7;border-radius:12px;padding:10px 14px;font-weight:700">🎭 MODO ENSAIO LIGADO — a congregação vê só a tela de espera. Operador e retorno acompanham normalmente. <button class="iconbtn" onclick="act({type:'toggleRehearsal'})">Sair do ensaio</button></div>
 <div id="resumeBanner" style="display:none;margin:10px 16px 0;background:#3b2f0b;border:1px solid #f59e0b;border-radius:12px;padding:10px 14px">↩ O programa retomou de onde parou (tinha fechado no meio). Se não for isso, aperte <b>Logo</b> e siga normal. <button class="iconbtn" onclick="this.parentElement.style.display='none'">OK</button></div>
 <main>
- <section class="col"><h2>Biblioteca</h2>
+ <section class="box col" data-box="biblioteca"><div class="boxhead"><span class="draghandle" title="Arraste para mover a caixa">⠿</span><h2>Biblioteca</h2></div>
   <div class="tabs"><button id="tabSongs" class="tab on" onclick="setLibTab('song')">♪ Músicas</button><button id="tabNotices" class="tab" onclick="setLibTab('notice')">📣 Avisos</button><button id="tabBible" class="tab" onclick="setLibTab('bible')">📖 Bíblia</button></div>
   <div id="libTools">
    <div style="margin-bottom:8px"><input id="libSearch" type="search" placeholder="🔎 Buscar na biblioteca (nome, compositor ou trecho)..." oninput="libQuery=this.value;render()"></div>
@@ -756,7 +809,7 @@ header .hbtns{margin-left:0!important;flex-wrap:wrap}
    <button class="primary" style="width:100%" onclick="openLrclib()">Buscar música e adicionar ao programa</button>
   </div>
   <div style="color:#94a3c7;font-size:12px;margin-top:8px">Clique seleciona · dois cliques projeta · ✎ edita</div></section>
- <div>
+ <section class="box" data-box="previas"><div class="boxhead"><span class="draghandle" title="Arraste para mover a caixa">⠿</span><h2>No ar e a seguir</h2></div>
   <div class="previews">
    <div class="preview"><small>No ar <span id="frozen"></span></small><div id="onair"></div></div>
    <div class="preview nextpv"><small>A seguir</small><div id="next"></div></div>
@@ -776,44 +829,28 @@ header .hbtns{margin-left:0!important;flex-wrap:wrap}
     <button onclick="act({type:'undo'})" title="Volta à projeção anterior (atalho Z)">↩ Desfazer</button>
     <button id="rehearsalBtn" onclick="act({type:'toggleRehearsal'})" title="Passar o culto sem a congregação ver">🎭 Ensaio</button>
   </div>
-  <div id="sectionJump" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
-  <section class="col"><h2 id="slidesTitle">Slides</h2><div id="slides"></div>
+   <div id="sectionJump" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+ </section>
+ <section class="box col" data-box="slides"><div class="boxhead"><span class="draghandle" title="Arraste para mover a caixa">⠿</span><h2 id="slidesTitle">Slides</h2></div><div id="slides"></div>
   <div style="color:#94a3c7;font-size:12px">Dois cliques num slide projeta ele no telão.</div></section>
- </div>
- <div>
-  <section class="col"><h2>Ordem do culto</h2><div id="serviceTotal" style="color:#94a3c7;font-size:13px;margin-bottom:8px"></div><div id="service"></div>
-  <div style="color:#94a3c7;font-size:12px;margin-top:8px">Dois cliques projeta o item.</div>
-  <div class="config-only" style="margin-top:10px;border-top:1px solid #26355e;padding-top:10px">
-   <h2>Ordens salvas</h2>
-   <div class="row"><button onclick="saveServiceAs()">💾 Salvar ordem atual</button></div>
-   <div id="savedServices" style="margin-top:8px"></div>
-   <h2 style="margin-top:14px">Biblioteca</h2>
-   <div class="row"><button onclick="exportLibrary()">⬇ Exportar</button><button onclick="document.getElementById('importFile').click()">⬆ Importar</button></div>
-   <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importLibrary(this)">
-   <div style="color:#94a3c7;font-size:12px;margin-top:6px">Exportar leva músicas e avisos pra outro computador.</div>
-  </div></section>
-  <section class="countbox"><h2>Contagem regressiva</h2>
-   <div class="big-time" id="countClock">--:--</div>
-   <div id="countLabel" style="color:#94a3c7;font-size:13px;margin-bottom:10px"></div>
-   <div class="row"><button class="primary" onclick="startCountdown()">Iniciar no telão</button><button onclick="openCountdown()">Editar</button></div></section>
-  <section class="countbox"><h2>Recado pro púlpito</h2>
-   <input id="stageInput" placeholder="Ex.: mais uma vez o refrão" maxlength="300">
-   <div class="row" style="margin-top:8px"><button class="primary" onclick="sendStage()">Enviar recado</button><button onclick="clearStage()">Limpar</button></div>
-   <div id="stageNow" style="color:#fbbf24;font-size:14px;margin-top:8px;min-height:18px"></div>
-   <div style="color:#94a3c7;font-size:12px;margin-top:6px">Aparece só na tela de retorno, nunca no telão da igreja.</div>
-   <img id="qrRetorno" alt="QR code da tela de retorno" style="width:120px;height:120px;background:#fff;border-radius:12px;padding:6px;margin-top:8px">
-   <div id="retornoUrl" style="color:#94a3c7;font-size:12px;margin-top:6px;word-break:break-all"></div></section>
-  <section class="qrbox"><h2>Controle no celular</h2>
-   <img id="qr" alt="QR code do controle" style="width:150px;height:150px;background:#fff;border-radius:12px;padding:6px">
-   <div id="qrUrl" style="color:#94a3c7;font-size:12px;margin-top:6px;word-break:break-all"></div>
-   <div style="color:#94a3c7;font-size:12px">Mesmo Wi-Fi<span id="pinHint">, sem login</span>.</div>
-   <div id="connInfo" style="font-size:13px;margin-top:8px;color:#94a3c7">Celular: aguardando conexão...</div>
-   <div id="ipPick" style="margin-top:8px"></div></section>
-  <section class="qrbox config-only"><h2>📺 Transmissão (OBS)</h2>
-   <div style="color:#94a3c7;font-size:13px;margin-bottom:8px">No notebook da transmissão, adicione uma <b>Fonte de navegador</b> no OBS e cole este link. A letra sai em faixa embaixo, junto com o telão.</div>
-   <div id="transUrl" style="font-size:13px;word-break:break-all;margin-bottom:8px"></div>
-   <div class="row"><button class="primary" onclick="copyTrans()">📋 Copiar link</button><button onclick="openTransmission()">🎨 Editar visual</button></div></section>
- </div>
+ <section class="box col" data-box="ordem"><div class="boxhead"><span class="draghandle" title="Arraste para mover a caixa">⠿</span><h2>Ordem do culto</h2></div><div id="service"></div>
+  <div style="color:#94a3c7;font-size:12px;margin-top:8px">Dois cliques projeta o item.</div></section>
+ <section class="box config-only" data-box="salvas"><div class="boxhead"><span class="draghandle" title="Arraste para mover a caixa">⠿</span><h2>Ordens salvas</h2></div>
+  <div class="row"><button onclick="saveServiceAs()">💾 Salvar ordem atual</button></div>
+  <div id="savedServices" style="margin-top:8px"></div>
+  <h2 style="margin-top:14px">Biblioteca (arquivo)</h2>
+  <div class="row"><button onclick="exportLibrary()">⬇ Exportar</button><button onclick="document.getElementById('importFile').click()">⬆ Importar</button></div>
+  <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importLibrary(this)">
+  <div style="color:#94a3c7;font-size:12px;margin-top:6px">Exportar leva músicas e avisos pra outro computador.</div></section>
+ <section class="box countbox" data-box="contagem"><div class="boxhead"><span class="draghandle" title="Arraste para mover a caixa">⠿</span><h2>Contagem regressiva</h2></div>
+  <div class="big-time" id="countClock">--:--</div>
+  <div id="countLabel" style="color:#94a3c7;font-size:13px;margin-bottom:10px"></div>
+  <div class="row"><button class="primary" onclick="startCountdown()">Iniciar no telão</button><button onclick="openCountdown()">Editar</button></div></section>
+ <section class="box countbox" data-box="recado"><div class="boxhead"><span class="draghandle" title="Arraste para mover a caixa">⠿</span><h2>Recado pro púlpito</h2></div>
+  <input id="stageInput" placeholder="Ex.: mais uma vez o refrão" maxlength="300">
+  <div class="row" style="margin-top:8px"><button class="primary" onclick="sendStage()">Enviar recado</button><button onclick="clearStage()">Limpar</button></div>
+  <div id="stageNow" style="color:#fbbf24;font-size:14px;margin-top:8px;min-height:18px"></div>
+  <div style="color:#94a3c7;font-size:12px;margin-top:6px">Aparece só na tela de retorno, nunca no telão da igreja. O QR do retorno fica em Conexão.</div></section>
 </main>
 <div id="modal"></div>
 <div id="undoToast"><span id="undoText"></span><button class="primary" onclick="undoDelete()">Desfazer</button></div>
@@ -874,7 +911,7 @@ function render(){
  $('returnBtn').style.display=S.live.returnPos?'':'none';
  $('rehearsalBanner').style.display=S.live.rehearsal?'block':'none';
  $('rehearsalBtn').textContent=S.live.rehearsal?'🎭 Sair do ensaio':'🎭 Ensaio';
- $('pinHint').textContent=d.settings.controlPin?' — PIN ativo (o QR já leva o PIN)':', sem login';
+  const ph=$('pinHint');if(ph)ph.textContent=d.settings.controlPin?' — PIN ativo (o QR já leva o PIN)':', sem login';
  const sv=$('savedServices');
  if(sv)sv.innerHTML=(d.savedServices||[]).map((o,i)=>'<div class="librow"><span class="nm">'+esc(o.name)+' <small style="color:#94a3c7">('+o.items.length+' itens)</small></span>'
   +'<button class="iconbtn" onclick="loadSavedService('+i+')">Usar</button>'
@@ -890,13 +927,14 @@ function render(){
    const secs=[];it.slides.forEach((sl,i)=>{if(sl.section&&sl.section!=='Abertura'&&!secs.some(x=>x.name===sl.section))secs.push({name:sl.section,index:i});});
    $('sectionJump').innerHTML=secs.length?('<span style="color:#94a3c7;font-size:13px;align-self:center">Pular pra:</span>'+secs.map(x=>'<button class="secbtn" onclick="projectItem(\\''+sel.type+'\\',\\''+sel.id+'\\','+x.index+')">⏩ '+esc(x.name)+'</button>').join('')):'';
   }}else{$('slidesTitle').textContent='Slides';$('slides').innerHTML='<p style="color:#94a3c7">Selecione uma música ou aviso na biblioteca.</p>';$('sectionJump').innerHTML='';}
- const totalMin=d.service.reduce((a,it)=>a+(Number(it.durationMin)||0),0);
- $('serviceTotal').textContent=d.service.length?('Duração estimada: '+totalMin+' min'+(totalMin>=60?' ('+Math.floor(totalMin/60)+'h'+String(totalMin%60).padStart(2,'0')+')':'')+' · nota da equipe nunca é projetada'):'';
  $('service').innerHTML=d.service.map((it,i)=>{const x=slidesOf(it.type,it.id);if(!x)return'';
-  return '<div class="item '+(sel&&sel.uid===it.uid?'sel':'')+(isLive(it.type,it.id)?' live':'')+'" style="padding:8px 10px" onclick="selectService('+i+')" ondblclick="projectService('+i+')"><b style="font-size:15px">'+(i+1)+'. '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+(it.durationMin?' <small style="color:#94a3c7">· '+it.durationMin+' min</small>':'')+'</b>'
-   +(it.note?'<div style="color:#fbbf24;font-size:13px;margin-top:2px">📝 '+esc(it.note)+'</div>':'')
-   +'<div class=row style="margin-top:6px;flex-wrap:wrap"><button class="iconbtn" title="Projetar agora" onclick="event.stopPropagation();projectService('+i+')">▶ Projetar</button><button class="iconbtn" onclick="event.stopPropagation();moveService('+i+',-1)">↑</button><button class="iconbtn" onclick="event.stopPropagation();moveService('+i+',1)">↓</button><button class="iconbtn" title="Duração estimada em minutos" onclick="event.stopPropagation();editServiceDuration('+i+')">⏱ '+(it.durationMin||0)+' min</button><button class="iconbtn" title="Nota só para a equipe, nunca projetada" onclick="event.stopPropagation();editServiceNote('+i+')">📝 Nota</button><button class="iconbtn" onclick="event.stopPropagation();removeService('+i+')">Remover</button></div></div>';}).join('')
-  ||'<p style="color:#94a3c7">Ordem vazia. Use o + na biblioteca.</p>';
+   return '<div class="svcrow '+(sel&&sel.uid===it.uid?'sel':'')+(isLive(it.type,it.id)?' live':'')+'" onclick="selectService('+i+')" ondblclick="projectService('+i+')">'
+   +'<span class="nm"><b>'+(i+1)+'.</b> '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+(isLive(it.type,it.id)?'<span class=badge>NO AR</span>':'')+'</span>'
+   +'<button class="iconbtn" title="Projetar agora" onclick="event.stopPropagation();projectService('+i+')">▶</button>'
+   +'<button class="iconbtn" title="Subir" onclick="event.stopPropagation();moveService('+i+',-1)">↑</button>'
+   +'<button class="iconbtn" title="Descer" onclick="event.stopPropagation();moveService('+i+',1)">↓</button>'
+   +'<button class="iconbtn" title="Remover da ordem" onclick="event.stopPropagation();removeService('+i+')">✕</button></div>';}).join('')
+   ||'<p style="color:#94a3c7">Ordem vazia. Use o + na biblioteca.</p>';
 }
 function fmtCount(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;if(h>0)return h+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');if(m>0)return m+':'+String(sec).padStart(2,'0');return String(sec);}
 setInterval(()=>{const el=$('countClock');if(!el||!S)return;
@@ -912,12 +950,6 @@ function projectService(i){const it=S.data.service[i];sel={type:it.type,id:it.id
 function addToService(type,id){S.data.service.push({uid:Math.random().toString(36).slice(2,10),type,id});saveData();}
 function moveService(i,dir){const j=i+dir;if(j<0||j>=S.data.service.length)return;[S.data.service[i],S.data.service[j]]=[S.data.service[j],S.data.service[i]];saveData();}
 function removeService(i){S.data.service.splice(i,1);saveData();}
-function editServiceDuration(i){const it=S.data.service[i];if(!it)return;
- const v=prompt('Duração estimada deste item, em minutos (0 = sem estimativa):',String(it.durationMin||0));
- if(v===null)return;it.durationMin=Math.max(0,Math.min(600,Number(v)||0));saveData();}
-function editServiceNote(i){const it=S.data.service[i];if(!it)return;
- const v=prompt('Nota só para a equipe (nunca aparece no telão):',it.note||'');
- if(v===null)return;it.note=v.slice(0,200);saveData();}
 function openQuickText(){
  $('modal').innerHTML='<div class=modal><div class=modalbox style="max-width:560px"><h2>⚡ Texto rápido</h2>'
  +'<div style="color:#94a3c7;font-size:13px;margin-bottom:8px">Aviso de última hora: escreve e aperta Enter pra projetar. Não entra na ordem do culto.</div>'
@@ -1379,16 +1411,65 @@ let _info=null;
 function refreshInfo(){fetch('/api/info').then(r=>r.json()).then(info=>{_info=info;
  const ip=localStorage.getItem('pl-ip')&&info.ips.includes(localStorage.getItem('pl-ip'))?localStorage.getItem('pl-ip'):(info.ips[0]||'localhost');
  const pinQ=S&&S.data.settings.controlPin?'?pin='+encodeURIComponent(S.data.settings.controlPin):'';
- $('qr').src='/api/qr?ip='+encodeURIComponent(ip);
- $('qrUrl').textContent='http://'+ip+':'+info.port+'/controle'+pinQ;
- $('qrRetorno').src='/api/qr?target=retorno&ip='+encodeURIComponent(ip);
- $('retornoUrl').textContent='http://'+ip+':'+info.port+'/retorno';
+ window._conn={ip:ip,port:info.port,pinQ:pinQ,ips:info.ips,
+  controle:'http://'+ip+':'+info.port+'/controle'+pinQ,
+  retorno:'http://'+ip+':'+info.port+'/retorno'};
  window._transUrl='http://'+ip+':'+info.port+'/transmissao';
- $('transUrl').textContent=window._transUrl;
  if(info.resumed)$('resumeBanner').style.display='block';
- $('ipPick').innerHTML=info.ips.length>1?'<label style="margin-top:0">Endereço na rede (se o QR não abrir, troque)</label><select onchange="localStorage.setItem(\\'pl-ip\\',this.value);refreshInfo()">'
-  +info.ips.map(x=>'<option value="'+x+'"'+(x===ip?' selected':'')+'>'+x+'</option>').join('')+'</select>':'';
+ const ci=$('connInfo');if(ci)ci.textContent=(S&&S.live.connections&&S.live.connections.controle>0)?'📱 Celular conectado ('+S.live.connections.controle+')':'📱 Celular: aguardando conexão...';
 });}
+function closeMenus(){document.querySelectorAll('details.menu[open]').forEach(d=>d.removeAttribute('open'));}
+document.addEventListener('click',e=>{if(!e.target.closest('details.menu'))closeMenus();});
+function openConnection(){const c=window._conn||{ip:'',port:'',pinQ:'',ips:[],controle:'',retorno:''};
+ const pinHint=S&&S.data.settings.controlPin?'PIN ativo (o QR já leva o PIN).':'Sem PIN: quem ler o QR controla.';
+ $('modal').innerHTML='<div class=modal><div class=modalbox style="max-width:640px"><h2>📡 Conexão — QR codes</h2>'
+ +'<div style="color:#94a3c7;font-size:13px;margin-bottom:12px">Mesmo Wi-Fi da igreja. '+pinHint+'</div>'
+ +'<div class=row style="align-items:flex-start;text-align:center">'
+ +'<div><h2>📱 Controle no celular</h2><img alt="QR code do controle" src="/api/qr?ip='+encodeURIComponent(c.ip)+'" style="width:180px;height:180px;background:#fff;border-radius:12px;padding:6px">'
+ +'<div style="color:#94a3c7;font-size:12px;margin-top:6px;word-break:break-all">'+esc(c.controle)+'</div>'
+ +'<div id="connInfo" style="font-size:13px;margin-top:8px;color:#94a3c7"></div></div>'
+ +'<div><h2>🖥 Retorno do púlpito</h2><img alt="QR code da tela de retorno" src="/api/qr?target=retorno&ip='+encodeURIComponent(c.ip)+'" style="width:180px;height:180px;background:#fff;border-radius:12px;padding:6px">'
+ +'<div style="color:#94a3c7;font-size:12px;margin-top:6px;word-break:break-all">'+esc(c.retorno)+'</div></div></div>'
+ +(c.ips.length>1?'<label>Endereço na rede (se o QR não abrir, troque)</label><select onchange="localStorage.setItem(\\\'pl-ip\\\',this.value);refreshInfo();setTimeout(openConnection,350)">'+c.ips.map(x=>'<option value="'+x+'"'+(x===c.ip?' selected':'')+'>'+x+'</option>').join('')+'</select>':'')
+ +'<div class=row style="margin-top:16px"><button class=primary onclick="closeModal()">Fechar</button></div></div></div>';
+ refreshInfo();}
+/* Caixas reordenaveis e redimensionaveis (0.5.1-beta): arranjo e tamanhos
+   guardados neste aparelho. */
+const LAYOUT_KEY='pl-layout-051';
+function saveLayout(){try{const main=document.querySelector('main');const out={order:[],sizes:{}};
+ main.querySelectorAll('.box[data-box]').forEach(b=>{out.order.push(b.dataset.box);
+  out.sizes[b.dataset.box]={w:b.style.width||'',h:b.style.height||''};});
+ localStorage.setItem(LAYOUT_KEY,JSON.stringify(out));}catch(e){}}
+function applyLayout(){try{const raw=localStorage.getItem(LAYOUT_KEY);if(!raw)return;
+ const lay=JSON.parse(raw),main=document.querySelector('main');
+ (lay.order||[]).forEach(id=>{const b=main.querySelector('.box[data-box="'+id+'"]');if(b)main.appendChild(b);});
+ main.querySelectorAll('.box[data-box]').forEach(b=>{const z=lay.sizes&&lay.sizes[b.dataset.box];
+  if(z){if(z.w)b.style.width=z.w;if(z.h)b.style.height=z.h;}});}catch(e){}}
+function resetLayout(){try{localStorage.removeItem(LAYOUT_KEY);}catch(e){}location.reload();}
+function initBoxes(){const main=document.querySelector('main');if(!main)return;applyLayout();
+ main.querySelectorAll('.box[data-box]').forEach(box=>{
+  const handle=box.querySelector('.draghandle');if(!handle)return;
+  handle.addEventListener('pointerdown',e=>{e.preventDefault();
+   box.classList.add('dragging');
+   const move=ev=>{const el=document.elementFromPoint(ev.clientX,ev.clientY);
+    const over=el&&el.closest?el.closest('.box[data-box]'):null;
+    if(over&&over!==box&&over.parentElement===main){
+     const r=over.getBoundingClientRect();
+     const before=(ev.clientY<r.top+r.height/2)||(Math.abs(ev.clientY-(r.top+r.height/2))<r.height/2&&ev.clientX<r.left+r.width/2);
+     main.insertBefore(box,before?over:over.nextSibling);}};
+   const up=()=>{box.classList.remove('dragging');
+    document.removeEventListener('pointermove',move);
+    document.removeEventListener('pointerup',up);saveLayout();};
+   document.addEventListener('pointermove',move);
+   document.addEventListener('pointerup',up);});
+  if(window.ResizeObserver){let t=null;new ResizeObserver(()=>{clearTimeout(t);
+   t=setTimeout(()=>{if(box.style.width||box.style.height)saveLayout();},400);}).observe(box);}
+  box.addEventListener('pointerup',()=>{const r=box.getBoundingClientRect();
+   const def={biblioteca:300,previas:540,slides:430,ordem:350,salvas:350,contagem:320,recado:320}[box.dataset.box];
+   if(Math.abs(r.width-def)>4)box.style.width=Math.round(r.width)+'px';
+   saveLayout();});
+ });}
+initBoxes();
 refreshInfo();
 connect(render,'operador');
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.blur();});
@@ -1421,7 +1502,7 @@ canvas{position:fixed;inset:0}
 #stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6vh 8vw;text-align:center}
 #lines{white-space:pre-wrap;line-height:1.35;font-weight:600;max-width:100%}
 #stage img{max-width:92vw;max-height:86vh;border-radius:18px}
-.logo{width:min(540px,72vw)}.logo img{width:100%;max-height:78vh;object-fit:contain;border-radius:12%;display:block;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+.logo{width:min(540px,72vw)}.logo img{width:100%;max-height:78vh;object-fit:contain;display:block;mix-blend-mode:screen}
 .cdwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vh;width:100%;height:100%}
 .cdwrap #count{font-size:clamp(56px,12vw,170px)}
 #cdNotice{max-width:92vw;text-align:center}
@@ -1821,8 +1902,7 @@ function render(){if(!S)return;
  $('leanSections').innerHTML=secHtml;
  $('service').innerHTML=S.data.service.map((it,i)=>{const x=slidesOf(it.type,it.id);if(!x)return'';
   const live=S.live.display.mode==='slide'&&S.live.display.type===it.type&&S.live.display.id===it.id;
-  return '<div class="item'+(live?' live':'')+'" onclick="serviceTap(\\''+it.uid+'\\',\\''+it.type+'\\',\\''+it.id+'\\')"><b>'+(i+1)+'. '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+(live?'<span class=badge>NO AR</span>':'')+(it.durationMin?' <small style="color:#94a3c7">· '+it.durationMin+' min</small>':'')+'</b>'
-  +(it.note?'<div style="color:#fbbf24;font-size:13px;margin-top:2px">📝 '+esc(it.note)+'</div>':'')+'</div>';}).join('');
+  return '<div class="item'+(live?' live':'')+'" onclick="serviceTap(\\''+it.uid+'\\',\\''+it.type+'\\',\\''+it.id+'\\')"><b>'+(i+1)+'. '+(it.type==='song'?'♪ ':'📣 ')+esc(x.title)+(live?'<span class=badge>NO AR</span>':'')+'</b></div>';}).join('');
  renderSongPage();
  if(curPanel==='biblia')renderBible();
  if(curPanel==='avisos')renderNoticesPhone();}

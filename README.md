@@ -17,7 +17,8 @@ Produto da **Leozera Labs**, nascido na Igreja Evangélica Holiness de Caraguata
 - **Saída pra transmissão (OBS)**: faixa inferior transparente sincronizada com o telão
 - **Busca de música online** e cadastro manual, biblioteca reutilizável e ordem do culto
 - **Texto rápido** (tecla T) pra aviso de última hora, **desfazer** a última projeção (tecla Z) e **modo ensaio** sem a congregação ver
-- **Ordem do culto** com duração estimada, total acumulado e notas só para a equipe, nunca projetadas
+- **Ordem do culto** enxuta, um item por linha, separada das ordens salvas
+- **Tela do operador montável**: caixas separadas que arrastam e redimensionam, com o arranjo guardado no aparelho
 - **Importação** de músicas do Holyrics/OpenLyrics, texto ou JSON, sem apagar a biblioteca e ignorando duplicadas
 - **Estilo por música** (fundo, alinhamento, cor, tamanho) herdando o estilo geral
 - **Tema do operador** escuro, claro ou seguindo o sistema, por aparelho — o telão nunca muda com o tema
@@ -41,7 +42,7 @@ Os dados ficam ao lado do programa: `projeta-louvor-dados.json` (músicas, ordem
 - `codigo-fonte/app.ts` — programa completo
 - `docs/prints/` — capturas de todas as telas
 
-Versão atual: **0.5.0-beta**. Saiu do alpha depois de rodar em culto de verdade; agora é testar com mais igrejas usando. O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+Versão atual: **0.5.1-beta**. Saiu do alpha depois de rodar em culto de verdade; agora é testar com mais igrejas usando. O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 
 ## Licença
 

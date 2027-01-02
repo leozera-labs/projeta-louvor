@@ -1,5 +1,5 @@
 PROJETA LOUVOR — versão Windows (fora do Muse)
-Versão 0.5.0-beta (02/01/2027) — a versão também aparece no
+Versão 0.5.1-beta (02/01/2027) — a versão também aparece no
 botão "ℹ Sobre", no topo da tela do operador.
 ================================================
 
@@ -30,8 +30,8 @@ COMO USAR
    - Windows + P → "Estender" para o projetor ser segunda tela.
    - Dois projetores com a mesma imagem: divisor HDMI ou
      Windows + P → "Duplicar".
-5. Controle pelo celular: na tela do operador, à direita,
-   tem um QR code. Aponte a câmera do celular, com o celular
+5. Controle pelo celular: no topo do operador, abra o menu
+   "📡 Conexão" e depois "QR codes". Aponte a câmera do celular, com o celular
    no MESMO Wi-Fi do notebook, e ele cai direto no controle.
    O celular não tem mais modo Completo: a preparação continua
    no notebook e o celular ficou só com o que se usa ao vivo,
@@ -77,11 +77,9 @@ NO DIA A DIA
   Item da ordem do culto: dois cliques também projeta.
 - Fileira de botões: Anterior, Próximo, Tela preta, Logo,
   Avisos (carrossel antes do culto) e Congelar (o telão fica
-  parado enquanto você prepara o próximo). Anterior/Próximo
-  andam slide a slide na ordem do culto e não perdem a posição:
-  voltar e avançar de novo cai no mesmo slide, mesmo depois de
-  tela preta ou logo. No fim da ordem, Próximo mostra o logo e
-  Anterior volta pro último slide (não reinicia).
+  parado enquanto você prepara o próximo). Anterior/Próximo andam só nos slides da música aberta e
+  param no primeiro/último slide: apertar a mais nunca pula
+  pra próxima música nem pra outro item da ordem.
 - Prévias "No ar" e "A seguir" ficam no meio, acima dos botões.
 - Teclado: espaço/seta direita = próximo e seta esquerda =
   anterior. No botão "⌨ Atalhos", no topo, dá pra trocar a
@@ -126,7 +124,7 @@ Para backup: copie esse arquivo de vez em quando.
 RECADO PRO PÚLPITO E HISTÓRICO
 - Na direita do operador tem "Recado pro púlpito": digite e
   clique em "Enviar recado". Ele aparece só na tela de retorno
-  (endereço /retorno, com QR code logo abaixo do campo), junto
+  (endereço /retorno, com QR code no menu "📡 Conexão"), junto
   com o slide atual, o próximo e o relógio — nunca aparece no
   telão da igreja. "Limpar" tira o recado. A tela de retorno pode
   ficar aberta num tablet/celular no púlpito, mesmo Wi-Fi.
@@ -153,6 +151,27 @@ PROBLEMAS COMUNS
   programa e na tela de espera). Se quiser, crie um atalho na área
   de trabalho e troque o ícone dele pelo logo.png que vai junto:
   botão direito no atalho → Propriedades → Alterar ícone.
+
+NOVIDADES DA VERSÃO 0.5.1-beta (02/01/2027)
+- Tema claro corrigido: nenhum botão ou campo fica mais com
+  texto branco no branco (Anterior, Próximo, Buscar música
+  online e todos os outros, no computador e no celular).
+- Tela do operador em caixas separadas: biblioteca, prévias
+  No ar/A seguir, slides ao lado das prévias, ordem do culto,
+  ordens salvas, contagem e recado. Arraste cada caixa pelo
+  símbolo ⠿ pra montar a tela do seu jeito e puxe o canto
+  pra mudar o tamanho; o arranjo fica guardado neste
+  aparelho. Pra voltar ao padrão: Ajustes → "Restaurar
+  arranjo das caixas".
+- Barra de cima reagrupada em menus que dizem o que guardam:
+  Culto, Aparência, Conexão e Ajustes. Os QR codes do
+  celular e do retorno ficam em Conexão, fora da tela
+  inicial.
+- Ordem do culto enxuta: um item por linha, sem duração
+  estimada e sem nota da equipe.
+- Anterior/Próximo presos à música: param no primeiro e no
+  último slide, sem pular pra outro item.
+- Logo da igreja no telão sem o quadrado em volta.
 
 NOVIDADES DA VERSÃO 0.5.0-beta (02/01/2027)
 O programa saiu do alpha e entrou em beta: já rodou em culto

@@ -1,5 +1,14 @@
 # Atualizações
 
+## 0.5.1-beta — 02/01/2027
+Correções do teste da 0.5.0-beta:
+- Tema claro sem texto invisível: varredura de contraste em todos os botões, campos e pop-ups, no computador e no celular
+- Operador do computador em caixas separadas e móveis: biblioteca, prévias, slides ao lado das prévias, ordem do culto, ordens salvas, contagem e recado; arrastar pra reordenar, puxar o canto pra redimensionar, arranjo guardado no aparelho e botão pra restaurar o padrão
+- Barra de cima reagrupada em menus Culto, Aparência, Conexão e Ajustes; QR codes do celular e do retorno em Conexão, fora da tela inicial
+- Ordem do culto enxuta: um item por linha; saíram a duração estimada e a nota da equipe
+- Anterior/Próximo presos à música: param no primeiro/último slide e nunca pulam pra outro item
+- Logo da igreja no telão sem o quadrado em volta
+
 ## 0.5.0-beta — 02/01/2027
 Primeira versão beta: saiu do alpha depois de rodar em culto de verdade.
 - Celular enxuto: ordem do culto logo no começo, sem prévias No ar/A seguir nem Anterior/Próximo na tela principal; página da música sem a prévia No ar, mantendo Anterior/Próximo e os slides em verde
